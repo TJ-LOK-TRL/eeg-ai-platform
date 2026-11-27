@@ -1,0 +1,508 @@
+# Architectures rebuilt from model-builder blocks, each checked against the
+# engine's reference implementation of the same network (see verify.py).
+# 'builder' is the raw model section the site produces for a Model Editor model; dropout is
+# 0 on both sides so train mode (BatchNorm on batch statistics) is comparable.
+# 'unfused' names the reference's layer-by-layer forward, for references
+# whose own forward fuses layers into one op (same math, other float order).
+# 'builder_from' cases take the canvas network from a site experiment's compiled spec
+# (paper/experiments/site/motor_imagery_experiments.py writes them), with every Dropout at p = 0.
+- name: SCCNet @ 160 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 641, sfreq: 160.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        SCCNetModel:
+          specs: $specs
+          hparams:
+            SCCNetHParams: {dropout: 0.0}
+  builder: &id001
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - EinopsRearrange: {pattern: b c t -> b 1 c t}
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 22
+              kernel_size: [$n_channels, 1]
+          - LayerBlock: {layer_cls: <BatchNorm2d>}
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 20
+              kernel_size: [1, =floor($sfreq * 0.1)]
+              padding: [0, =floor($sfreq * 0.1) // 2]
+          - LayerBlock: {layer_cls: <BatchNorm2d>}
+          - Square: {}
+          - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+          - LayerBlock:
+              layer_cls: <AvgPool2d>
+              kernel_size: [1, =floor($sfreq * 0.5)]
+              stride: [1, =floor($sfreq * 0.1)]
+          - SafeLog: {min_val: 1.0e-06, mode: add}
+          - LayerBlock: {layer_cls: <Flatten>}
+          - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes}
+- name: SCCNet @ 250 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 1001, sfreq: 250.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        SCCNetModel:
+          specs: $specs
+          hparams:
+            SCCNetHParams: {dropout: 0.0}
+  builder: *id001
+- name: SCCNet @ 512 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 2049, sfreq: 512.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        SCCNetModel:
+          specs: $specs
+          hparams:
+            SCCNetHParams: {dropout: 0.0}
+  builder: *id001
+- name: EEG-SimpleConv @ 160 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 641, sfreq: 160.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGSimpleConvModel:
+          specs: $specs
+          hparams:
+            EEGSimpleConvHParams: {}
+  builder: &id002
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - SincResample: {orig_freq: $sfreq, new_freq: 95}
+          - LayerBlock: {layer_cls: <Conv1d>, out_channels: 85, kernel_size: 15, padding: 7,
+              bias: false}
+          - LayerBlock: {layer_cls: <BatchNorm1d>}
+          - LayerBlock: {layer_cls: <ReLU>}
+          - LayerBlock: {layer_cls: <Conv1d>, out_channels: 85, kernel_size: 15, padding: 7,
+              bias: false}
+          - LayerBlock: {layer_cls: <BatchNorm1d>}
+          - LayerBlock: {layer_cls: <MaxPool1d>, kernel_size: 2}
+          - LayerBlock: {layer_cls: <ReLU>}
+          - LayerBlock: {layer_cls: <Conv1d>, out_channels: 85, kernel_size: 15, padding: 7,
+              bias: false}
+          - LayerBlock: {layer_cls: <BatchNorm1d>}
+          - LayerBlock: {layer_cls: <ReLU>}
+          - Reduce: {dim: -1, mode: mean}
+          - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes}
+- name: EEG-SimpleConv @ 250 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 1001, sfreq: 250.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGSimpleConvModel:
+          specs: $specs
+          hparams:
+            EEGSimpleConvHParams: {}
+  builder: *id002
+- name: EEG-SimpleConv @ 512 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 2049, sfreq: 512.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGSimpleConvModel:
+          specs: $specs
+          hparams:
+            EEGSimpleConvHParams: {}
+  builder: *id002
+- name: EEGNet @ 128 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 513, sfreq: 128.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGNetModel:
+          specs: $specs
+          hparams:
+            EEGNetHParams: {dropout: 0.0}
+  unfused: eegnet
+  builder:
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - InitScope:
+              init: xavier_uniform
+              block:
+                Chain:
+                  blocks:
+                  - EinopsRearrange: {pattern: b c t -> b 1 c t}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 8
+                      kernel_size: [1, 64]
+                      padding: same
+                      bias: false
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [$n_channels, 1]
+                      groups: 8
+                      bias: false
+                      max_norm: 1
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock: {layer_cls: <ELU>}
+                  - LayerBlock:
+                      layer_cls: <AvgPool2d>
+                      kernel_size: [1, 4]
+                      stride: [1, 4]
+                  - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [1, 16]
+                      padding: same
+                      groups: 16
+                      bias: false
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [1, 1]
+                      bias: false
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock: {layer_cls: <ELU>}
+                  - LayerBlock:
+                      layer_cls: <AvgPool2d>
+                      kernel_size: [1, 8]
+                      stride: [1, 8]
+                  - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+                  - LayerBlock: {layer_cls: <Flatten>}
+                  - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes, max_norm: 0.25}
+- name: ShallowConvNet @ 250 Hz
+  specs: {n_channels: 22, n_classes: 4, n_times: 1001, sfreq: 250.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        ShallowConvNet:
+          specs: $specs
+          hparams:
+            ShallowConvNetHParams: {dropout: 0.0}
+  unfused: shallow
+  builder:
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - EinopsRearrange: {pattern: b c t -> b 1 c t}
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 40
+              kernel_size: [1, 25]
+              bias: false
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 40
+              kernel_size: [$n_channels, 1]
+              bias: false
+          - LayerBlock: {layer_cls: <BatchNorm2d>}
+          - Square: {}
+          - LayerBlock:
+              layer_cls: <AvgPool2d>
+              kernel_size: [1, 75]
+              stride: [1, 15]
+          - SafeLog: {min_val: 1.0e-06}
+          - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+          - LayerBlock: {layer_cls: <Flatten>}
+          - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes}
+- name: SCCNet @ 125 Hz (paper input)
+  specs: {n_channels: 22, n_classes: 4, n_times: 438, sfreq: 125.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        SCCNetModel:
+          specs: $specs
+          hparams:
+            SCCNetHParams: {dropout: 0.0}
+  builder:
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - EinopsRearrange: {pattern: b c t -> b 1 c t}
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 22
+              kernel_size: [$n_channels, 1]
+          - LayerBlock: {layer_cls: <BatchNorm2d>}
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 20
+              kernel_size: [1, =floor($sfreq * 0.1)]
+              padding: [0, =floor($sfreq * 0.1) // 2]
+          - LayerBlock: {layer_cls: <BatchNorm2d>}
+          - Square: {}
+          - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+          - LayerBlock:
+              layer_cls: <AvgPool2d>
+              kernel_size: [1, =floor($sfreq * 0.5)]
+              stride: [1, =floor($sfreq * 0.1)]
+          - SafeLog: {min_val: 1.0e-06, mode: add}
+          - LayerBlock: {layer_cls: <Flatten>}
+          - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes}
+- name: EEGNet @ 128 Hz (paper input)
+  specs: {n_channels: 22, n_classes: 4, n_times: 257, sfreq: 128.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGNetModel:
+          specs: $specs
+          hparams:
+            EEGNetHParams: {dropout: 0.0}
+  unfused: eegnet
+  builder:
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - InitScope:
+              init: xavier_uniform
+              block:
+                Chain:
+                  blocks:
+                  - EinopsRearrange: {pattern: b c t -> b 1 c t}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 8
+                      kernel_size: [1, 64]
+                      padding: same
+                      bias: false
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [$n_channels, 1]
+                      groups: 8
+                      bias: false
+                      max_norm: 1
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock: {layer_cls: <ELU>}
+                  - LayerBlock:
+                      layer_cls: <AvgPool2d>
+                      kernel_size: [1, 4]
+                      stride: [1, 4]
+                  - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [1, 16]
+                      padding: same
+                      groups: 16
+                      bias: false
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [1, 1]
+                      bias: false
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock: {layer_cls: <ELU>}
+                  - LayerBlock:
+                      layer_cls: <AvgPool2d>
+                      kernel_size: [1, 8]
+                      stride: [1, 8]
+                  - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+                  - LayerBlock: {layer_cls: <Flatten>}
+                  - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes, max_norm: 0.25}
+- name: ShallowConvNet @ 250 Hz (paper input)
+  specs: {n_channels: 22, n_classes: 4, n_times: 1126, sfreq: 250.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        ShallowConvNet:
+          specs: $specs
+          hparams:
+            ShallowConvNetHParams: {dropout: 0.0}
+  unfused: shallow
+  builder:
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - EinopsRearrange: {pattern: b c t -> b 1 c t}
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 40
+              kernel_size: [1, 25]
+              bias: false
+          - LayerBlock:
+              layer_cls: <Conv2d>
+              out_channels: 40
+              kernel_size: [$n_channels, 1]
+              bias: false
+          - LayerBlock: {layer_cls: <BatchNorm2d>}
+          - Square: {}
+          - LayerBlock:
+              layer_cls: <AvgPool2d>
+              kernel_size: [1, 75]
+              stride: [1, 15]
+          - SafeLog: {min_val: 1.0e-06}
+          - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+          - LayerBlock: {layer_cls: <Flatten>}
+          - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes}
+- name: EEGNet, SMR kernel 32 @ 128 Hz (paper input)
+  specs: {n_channels: 22, n_classes: 4, n_times: 257, sfreq: 128.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGNetModel:
+          specs: $specs
+          hparams:
+            EEGNetHParams: {dropout: 0.0, kern_length: 32}
+  unfused: eegnet
+  builder:
+    NNWrapper:
+      nn_model:
+        FragmentModel:
+          specs: $specs
+          hparams:
+            FragmentHParams: {}
+          blocks:
+          - InitScope:
+              init: xavier_uniform
+              block:
+                Chain:
+                  blocks:
+                  - EinopsRearrange: {pattern: b c t -> b 1 c t}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 8
+                      kernel_size: [1, 32]
+                      padding: same
+                      bias: false
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [$n_channels, 1]
+                      groups: 8
+                      bias: false
+                      max_norm: 1
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock: {layer_cls: <ELU>}
+                  - LayerBlock:
+                      layer_cls: <AvgPool2d>
+                      kernel_size: [1, 4]
+                      stride: [1, 4]
+                  - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [1, 16]
+                      padding: same
+                      groups: 16
+                      bias: false
+                  - LayerBlock:
+                      layer_cls: <Conv2d>
+                      out_channels: 16
+                      kernel_size: [1, 1]
+                      bias: false
+                  - LayerBlock: {layer_cls: <BatchNorm2d>, momentum: 0.01, eps: 0.001}
+                  - LayerBlock: {layer_cls: <ELU>}
+                  - LayerBlock:
+                      layer_cls: <AvgPool2d>
+                      kernel_size: [1, 8]
+                      stride: [1, 8]
+                  - LayerBlock: {layer_cls: <Dropout>, p: 0.0}
+                  - LayerBlock: {layer_cls: <Flatten>}
+                  - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes, max_norm: 0.25}
+- name: ShallowConvNet, the canvas network of the site experiment
+  specs: {n_channels: 22, n_classes: 4, n_times: 1125, sfreq: 250.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        ShallowConvNet:
+          specs: $specs
+          hparams:
+            ShallowConvNetHParams: {dropout: 0.0}
+  builder_from: paper/experiments/motor_imagery/shallowconvnet/results/site_spec.json
+  unfused: shallow
+- name: EEGNet, the canvas network of the site experiment
+  specs: {n_channels: 22, n_classes: 4, n_times: 256, sfreq: 128.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGNetModel:
+          specs: $specs
+          hparams:
+            EEGNetHParams: {kern_length: 32, dropout: 0.0}
+  builder_from: paper/experiments/motor_imagery/eegnet/results/site_spec.json
+  unfused: eegnet
+- name: SCCNet, the canvas network of the site experiment
+  specs: {n_channels: 22, n_classes: 4, n_times: 438, sfreq: 125.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        SCCNetModel:
+          specs: $specs
+          hparams:
+            SCCNetHParams: {dropout: 0.0}
+  builder_from: paper/experiments/motor_imagery/sccnet/results/site_spec.json
+- name: IFNet, the canvas network of the site experiment
+  specs: {n_channels: 44, n_classes: 4, n_times: 750, sfreq: 250.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        IFNetModel:
+          specs: $specs
+          hparams:
+            IFNetHParams: {dropout: 0.0}
+  builder_from: paper/experiments/motor_imagery/ifnet/results/site_spec.json
+  unfused: ifnet
+- name: EEG-SimpleConv, the canvas network of the site experiment
+  specs: {n_channels: 22, n_classes: 4, n_times: 1000, sfreq: 250.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        EEGSimpleConvModel:
+          specs: $specs
+          hparams:
+            EEGSimpleConvHParams: {}
+  builder_from: paper/experiments/motor_imagery/eeg_simpleconv/results/site_spec_seed42.json
+- name: BiLSTM (h64_l2_d64), the canvas network of the site experiment
+  specs: {n_channels: 128, n_classes: 4, n_times: 640, sfreq: 256.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        BiLSTMGaspariniModel:
+          specs: $specs
+          hparams:
+            BiLSTMGaspariniHParams: {hidden_size: 64, num_layers: 2, dense_size: 64,
+              rnn_dropout: 0.0, head_dropout: 0.0}
+  builder_from: paper/experiments/inner_speech/bilstm/results/site/h64_l2_d64_spec.json
+- name: BiLSTM (h128_l1_d32), the canvas network of the site experiment
+  specs: {n_channels: 128, n_classes: 4, n_times: 640, sfreq: 256.0}
+  reference:
+    NNWrapper:
+      nn_model:
+        BiLSTMGaspariniModel:
+          specs: $specs
+          hparams:
+            BiLSTMGaspariniHParams: {hidden_size: 128, num_layers: 1, dense_size: 32,
+              rnn_dropout: 0.0, head_dropout: 0.0}
+  builder_from: paper/experiments/inner_speech/bilstm/results/site/h128_l1_d32_spec.json

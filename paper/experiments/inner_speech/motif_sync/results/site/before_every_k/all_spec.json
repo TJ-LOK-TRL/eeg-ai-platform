@@ -1,0 +1,97 @@
+{
+ "dataset": {
+  "InnerSpeech": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "condition": 1,
+   "remove_emg_trials": false
+  }
+ },
+ "evaluation": {
+  "IntraSubjectKFoldEvaluator": {
+   "n_splits": 5,
+   "validation_ratio": 0
+  }
+ },
+ "preprocessing": {
+  "trials": {
+   "epoching": {
+    "EventEpoching": {
+     "tmin": 0.5,
+     "tmax": 2.5
+    }
+   }
+  }
+ },
+ "model": {
+  "EncoderClassifierWrapper": {
+   "encoder": {
+    "MotifSynchronizationEncoder": {
+     "specs": "$specs",
+     "hparams": {
+      "MotifSynchronizationHParams": {
+       "lag_strategy": "max_123"
+      }
+     }
+    }
+   },
+   "classifier": {
+    "PipelineClassifier": {
+     "classifier": {
+      "SVMClassifier": {
+       "kernel": "rbf",
+       "C": 1,
+       "gamma": "scale",
+       "scale": false
+      }
+     },
+     "steps": [
+      {
+       "KBestSelector": {
+        "score_func": "single_feature_svm"
+       }
+      }
+     ],
+     "param_grid": {
+      "kbestselector__k": [
+       5,
+       10,
+       20,
+       30,
+       50,
+       75,
+       100,
+       150,
+       200,
+       300,
+       400,
+       600,
+       800,
+       1200,
+       1600,
+       2000,
+       2816
+      ]
+     },
+     "cv": {
+      "StratifiedFolds": {
+       "n_splits": 5,
+       "shuffle": true,
+       "seed": 42
+      }
+     }
+    }
+   }
+  }
+ }
+}

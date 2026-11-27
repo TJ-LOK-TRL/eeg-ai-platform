@@ -1,0 +1,27 @@
+# EEG-SimpleConv (El Ouahidi et al. 2024), BCI IV 2a within-subject: 70.0% for the
+# paper's variant that uses no statistics of the test session (its headline 78.4%
+# aligns and batch-normalises with the whole test session). Window 0-4 s, high-pass 0.5 Hz. Adam, 50 epochs, lr x0.1 at
+# epoch 40, batch 16 (the authors' scripts.py), no validation (as in the paper). Session T trains, session E tests.
+# Not done: Euclidean alignment, the test-session batch-norm statistics, mixup and
+# the subject-wise head.
+# Variant: config.yaml plus a per-trial standardisation.
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test], tmin: 0.0, tmax: 4.0, fmin: 0.5, fmax: 100, resample: 250}
+preprocessing:
+  # Per trial and channel: zero mean, unit variance (the engine's standard MI preprocessing).
+  split:
+    - ZScoreNormalizer: {}
+evaluation:
+  SessionSplitEvaluator: {train_sessions: [0train], test_sessions: [1test], validation_ratio: 0.0}
+model:
+  NNWrapper:
+    nn_model:
+      EEGSimpleConvModel: {specs: $specs, hparams: {EEGSimpleConvHParams: {}}}
+    config:
+      TrainerConfig:
+        n_epochs: 50
+        batch_size: 16
+        lr: 0.001
+        scheduler: step
+        scheduler_kwargs: {step_size: 40, gamma: 0.1}
+        callbacks: []

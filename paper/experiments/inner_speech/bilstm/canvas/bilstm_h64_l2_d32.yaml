@@ -1,0 +1,34 @@
+FragmentModel:
+  specs: $specs
+  hparams:
+    FragmentHParams: {}
+  blocks:
+  - EinopsRearrange:
+      pattern: b c t -> b t c
+  - LayerBlock:
+      layer_cls: <RNNBlock>
+      input_size: $n_channels
+      hidden_size: 64
+      num_layers: 2
+      dropout: 0.3
+      bidirectional: true
+      rnn_type: lstm
+  - LayerBlock:
+      layer_cls: <Linear>
+      out_features: 32
+  - LayerBlock:
+      layer_cls: <ReLU>
+  - LayerBlock:
+      layer_cls: <Dropout>
+      p: 0.3
+  - LayerBlock:
+      layer_cls: <Linear>
+      out_features: 32
+  - LayerBlock:
+      layer_cls: <ReLU>
+  - LayerBlock:
+      layer_cls: <Dropout>
+      p: 0.3
+  - LayerBlock:
+      layer_cls: <Linear>
+      out_features: $n_classes

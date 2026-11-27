@@ -1,0 +1,63 @@
+{
+  "engine_commit": "4b16e52a445e54781f4a77ab1c447c8c53040c92",
+  "summary": {
+    "mean": 0.3917481794691097,
+    "std": 0.030562345148808814,
+    "k": "every",
+    "seed": 45,
+    "emg_trials_removed": false,
+    "seconds": 403.709645322524
+  },
+  "per_subject": {
+    "1": {
+      "n_trials": 200,
+      "accuracy": 0.42000000000000004,
+      "best_k": 391
+    },
+    "2": {
+      "n_trials": 240,
+      "accuracy": 0.36250000000000004,
+      "best_k": 1
+    },
+    "3": {
+      "n_trials": 180,
+      "accuracy": 0.41111111111111115,
+      "best_k": 134
+    },
+    "4": {
+      "n_trials": 240,
+      "accuracy": 0.39166666666666666,
+      "best_k": 1
+    },
+    "5": {
+      "n_trials": 240,
+      "accuracy": 0.37083333333333335,
+      "best_k": 1
+    },
+    "6": {
+      "n_trials": 216,
+      "accuracy": 0.37970401691331923,
+      "best_k": 1
+    },
+    "7": {
+      "n_trials": 240,
+      "accuracy": 0.3833333333333333,
+      "best_k": 3
+    },
+    "8": {
+      "n_trials": 200,
+      "accuracy": 0.465,
+      "best_k": 122
+    },
+    "9": {
+      "n_trials": 240,
+      "accuracy": 0.3708333333333333,
+      "best_k": 1
+    },
+    "10": {
+      "n_trials": 240,
+      "accuracy": 0.36250000000000004,
+      "best_k": 33
+    }
+  }
+}

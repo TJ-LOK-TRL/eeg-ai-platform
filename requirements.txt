@@ -1,0 +1,12 @@
+# Web-platform dependencies for eeg_site (backend + workers).
+# The engine is installed separately (pip install -e ../eeg-ai-platform-engine, see its README).
+fastapi
+uvicorn[standard]
+celery
+redis
+sqlalchemy
+psycopg2-binary
+pydantic-settings
+python-multipart
+alembic
+argon2-cffi

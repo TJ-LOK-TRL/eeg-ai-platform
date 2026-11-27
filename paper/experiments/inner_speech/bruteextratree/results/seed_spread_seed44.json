@@ -1,0 +1,104 @@
+{
+  "engine_commit": "4b16e52a445e54781f4a77ab1c447c8c53040c92",
+  "summary": {
+    "test_mean_over_trees": 0.24847988603988602,
+    "max_abs_dev_test_correlation": 0.05527186602042234,
+    "one_random_tree_mean_sd": 0.01652296077471645,
+    "two_random_trees_mean_sd": 0.011683497609081332,
+    "chosen_test_mean": 0.24961538461538463,
+    "n_seeds": 2500,
+    "seconds": 59.544428179971874
+  },
+  "per_subject": {
+    "1": {
+      "subject": 1,
+      "test_mean": 0.2459866666666667,
+      "test_var": 0.0032230042666666664,
+      "dev_test_correlation": -0.009298039005141414,
+      "chosen_seed": 1026,
+      "chosen_dev": 0.5142857142857142,
+      "chosen_test": 0.26666666666666666
+    },
+    "2": {
+      "subject": 2,
+      "test_mean": 0.24575555555555556,
+      "test_var": 0.002458527901234568,
+      "dev_test_correlation": 0.01476669345122255,
+      "chosen_seed": 44,
+      "chosen_dev": 0.5476190476190477,
+      "chosen_test": 0.3055555555555556
+    },
+    "3": {
+      "subject": 3,
+      "test_mean": 0.24496296296296297,
+      "test_var": 0.0033783319615912203,
+      "dev_test_correlation": -0.03995789996577142,
+      "chosen_seed": 1922,
+      "chosen_dev": 0.5,
+      "chosen_test": 0.16666666666666666
+    },
+    "4": {
+      "subject": 4,
+      "test_mean": 0.24657222222222222,
+      "test_var": 0.002499438611111111,
+      "dev_test_correlation": -0.05527186602042234,
+      "chosen_seed": 1824,
+      "chosen_dev": 0.5,
+      "chosen_test": 0.3055555555555556
+    },
+    "5": {
+      "subject": 5,
+      "test_mean": 0.24808333333333335,
+      "test_var": 0.0025785023148148147,
+      "dev_test_correlation": -0.006907241529201783,
+      "chosen_seed": 1465,
+      "chosen_dev": 0.5,
+      "chosen_test": 0.20833333333333334
+    },
+    "6": {
+      "subject": 6,
+      "test_mean": 0.25084923076923077,
+      "test_var": 0.002851799517159764,
+      "dev_test_correlation": -0.029779056029781422,
+      "chosen_seed": 154,
+      "chosen_dev": 0.4473684210526316,
+      "chosen_test": 0.24615384615384617
+    },
+    "7": {
+      "subject": 7,
+      "test_mean": 0.24987222222222222,
+      "test_var": 0.0025949682407407407,
+      "dev_test_correlation": 0.020836131349162044,
+      "chosen_seed": 833,
+      "chosen_dev": 0.4523809523809524,
+      "chosen_test": 0.2777777777777778
+    },
+    "8": {
+      "subject": 8,
+      "test_mean": 0.2502666666666667,
+      "test_var": 0.002819484444444444,
+      "dev_test_correlation": -0.021767348799203067,
+      "chosen_seed": 953,
+      "chosen_dev": 0.5142857142857142,
+      "chosen_test": 0.23333333333333334
+    },
+    "9": {
+      "subject": 9,
+      "test_mean": 0.2512,
+      "test_var": 0.002454887160493827,
+      "dev_test_correlation": -0.0355236448718796,
+      "chosen_seed": 1234,
+      "chosen_dev": 0.5238095238095238,
+      "chosen_test": 0.2222222222222222
+    },
+    "10": {
+      "subject": 10,
+      "test_mean": 0.25125,
+      "test_var": 0.002441878858024691,
+      "dev_test_correlation": 0.0011446963285033996,
+      "chosen_seed": 2073,
+      "chosen_dev": 0.5,
+      "chosen_test": 0.2638888888888889
+    }
+  }
+}

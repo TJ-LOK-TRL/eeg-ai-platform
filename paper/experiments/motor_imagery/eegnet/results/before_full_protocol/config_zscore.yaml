@@ -1,0 +1,28 @@
+# EEGNet-8,2 (Lawhern et al. 2018), BCI IV 2a within-subject: session T trains, session E
+# tests (the authors' arl-eegmodels issue #7). About 67.8% (the paper's Fig. 3 bar).
+# As the paper: window 0.5-2.5 s at 128 Hz, 4-40 Hz, temporal kernel 32 for SMR, Adam
+# 1e-3, batch 64, 500 epochs, the weights of lowest validation loss kept, validation one
+# third of session T.
+# Not done: their three rotations of the validation third (averaged), causal filtering
+# and exponential moving standardisation (braindecode's). The max-norm constraints are
+# part of the network (the engine's EEGNetModel and the canvas network).
+# Variant: config.yaml plus a per-trial standardisation.
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test], tmin: 0.5, tmax: 2.5, fmin: 4, fmax: 40, resample: 128}
+preprocessing:
+  # Per trial and channel: zero mean, unit variance (the engine's standard MI preprocessing).
+  split:
+    - ZScoreNormalizer: {}
+evaluation:
+  SessionSplitEvaluator: {train_sessions: [0train], test_sessions: [1test], validation_ratio: 0.3333333333333333}
+model:
+  NNWrapper:
+    nn_model:
+      EEGNetModel: {specs: $specs, hparams: {EEGNetHParams: {kern_length: 32}}}
+    config:
+      TrainerConfig:
+        n_epochs: 500
+        batch_size: 64
+        lr: 0.001
+        callbacks:
+          - BestModelCallback: {monitor: val_loss, mode: min}

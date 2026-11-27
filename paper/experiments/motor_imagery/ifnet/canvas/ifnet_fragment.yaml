@@ -1,0 +1,35 @@
+# IFNet (Wang et al. 2023) as a canvas network, at 250 Hz: the engine's IFNetModel,
+# block by block. Its input is the two bands of the experiment's FilterBank (4-16 and
+# 16-40 Hz), stacked along the channels band by band; the network splits them apart
+# again, one branch per band. Its grouped 1x1 spatial convolution and joint batch norm
+# are, per band, a 1x1 convolution and a batch norm (batch norm is per channel); the
+# bands' depthwise temporal convolutions (63 and 31 taps) are summed. Weights: truncated
+# normal, std 0.01, biases 0, as the reference.
+FragmentModel:
+  specs: $specs
+  hparams: {FragmentHParams: {}}
+  init: {trunc_normal: {std: 0.01}}
+  blocks:
+    - EinopsRearrange: {pattern: 'b (k c) t -> b k c t', k: 2}
+    - Parallel:
+        fuse: add
+        blocks:
+          - Chain:
+              blocks:
+                - Select: {dim: 0, index: 0}
+                - LayerBlock: {layer_cls: <Conv1d>, out_channels: 64, kernel_size: 1, bias: false}
+                - LayerBlock: {layer_cls: <BatchNorm1d>}
+                - LayerBlock: {layer_cls: <Conv1d>, out_channels: 64, kernel_size: 63, padding: 31, groups: 64, bias: false}
+                - LayerBlock: {layer_cls: <BatchNorm1d>}
+          - Chain:
+              blocks:
+                - Select: {dim: 0, index: 1}
+                - LayerBlock: {layer_cls: <Conv1d>, out_channels: 64, kernel_size: 1, bias: false}
+                - LayerBlock: {layer_cls: <BatchNorm1d>}
+                - LayerBlock: {layer_cls: <Conv1d>, out_channels: 64, kernel_size: 31, padding: 15, groups: 64, bias: false}
+                - LayerBlock: {layer_cls: <BatchNorm1d>}
+    - LayerBlock: {layer_cls: <GELU>}
+    - LayerBlock: {layer_cls: <AvgPool1d>, kernel_size: 125, stride: 125}
+    - LayerBlock: {layer_cls: <Dropout>, p: 0.5}
+    - LayerBlock: {layer_cls: <Flatten>}
+    - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes}

@@ -1,0 +1,28 @@
+# SCCNet (Wei et al. 2019), BCI IV 2a, individual scheme: session T trains, session E
+# tests. About 63.5% for (Nu, Nt) = (22, 1) (the paper's Fig. 3; its Table I's 74.1%
+# adds transfer from the other subjects). The paper gives no training recipe; this is
+# its authors' lab code for SCCNet on the same split (CECNL/EEG-KD, train_teacher.py):
+# Adam lr 5e-4 with weight decay 0.1, batch 128, 500 epochs, the weights of lowest
+# validation loss kept, validation 1/8 of session T; 4-38 Hz, 125 Hz, 0.5-4.0 s.
+# Not done: their class-balanced last-trials validation split and 10-seed average.
+# Variant: config.yaml plus a per-trial standardisation.
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test], tmin: 0.5, tmax: 4.0, fmin: 4, fmax: 38, resample: 125}
+preprocessing:
+  # Per trial and channel: zero mean, unit variance (the engine's standard MI preprocessing).
+  split:
+    - ZScoreNormalizer: {}
+evaluation:
+  SessionSplitEvaluator: {train_sessions: [0train], test_sessions: [1test], validation_ratio: 0.125}
+model:
+  NNWrapper:
+    nn_model:
+      SCCNetModel: {specs: $specs, hparams: {SCCNetHParams: {}}}
+    config:
+      TrainerConfig:
+        n_epochs: 500
+        batch_size: 128
+        lr: 0.0005
+        weight_decay: 0.1
+        callbacks:
+          - BestModelCallback: {monitor: val_loss, mode: min}

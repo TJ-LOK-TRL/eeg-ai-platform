@@ -1,0 +1,44 @@
+# EEGNet-8,2 (Lawhern et al. 2018), BCI IV 2a within-subject: session T trains, session E
+# tests; "around 66-68% overall accuracy" (its author, arl-eegmodels issue #7, for this
+# protocol).
+# As the paper: resampled to 128 Hz, then the preprocessing of Schirrmeister et al.
+# (their ref. 32: a causal band-pass, here 4-40 Hz, and exponential moving
+# standardisation of each session's joined recordings); window 0.5-2.5 s; temporal kernel
+# 32 for SMR; Adam 1e-3, 500 epochs, the weights of lowest validation loss kept. As its
+# author in issue #7: batch 64, validation a contiguous third of session T (here its
+# last), the three thirds in rotation, each validating once, the three averaged: run with
+# --block 0, 1 and 2 (variants.py), averaged by repetitions.py (the paper itself describes
+# a four-fold blockwise split). The max-norm constraints are part of the network (the
+# engine's EEGNetModel and the canvas network).
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test]}
+preprocessing:
+  trials:
+    on_recordings:
+      - SelectChannels: {types: [eeg]}
+      - ToMicrovolts: {}
+      - ConcatenateRecordings: {by: session}
+      - Resample: {sfreq_in: 250.0, sfreq_out: 128.0}
+      - CausalBandpassFilter: {sfreq: 128.0, l_freq: 4.0, h_freq: 40.0, order: 3}
+      - ExponentialMovingStandardize: {factor_new: 0.001, init_block_size: 1000, eps: 0.0001}
+    epoching:
+      EventEpoching: {tmin: 0.5, tmax: 2.5}
+evaluation:
+  SessionSplitEvaluator:
+    train_sessions: [0train]
+    test_sessions: [1test]
+    validation_ratio: 0.3333333333333333
+    validation_split: {LastTrialsHoldout: {}}
+model:
+  NNWrapper:
+    nn_model:
+      EEGNetModel: {specs: $specs, hparams: {EEGNetHParams: {kern_length: 32}}}
+    training:
+      SingleRun:
+        config:
+          TrainerConfig:
+            n_epochs: 500
+            batch_size: 64
+            lr: 0.001
+            callbacks:
+              - BestModelCallback: {monitor: val_loss, mode: min}

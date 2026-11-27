@@ -1,0 +1,207 @@
+{
+ "seed": 43,
+ "dataset": {
+  "BCICompIV2a": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sessions": [
+    "0train",
+    "1test"
+   ]
+  }
+ },
+ "evaluation": {
+  "SessionSplitEvaluator": {
+   "train_sessions": [
+    "0train"
+   ],
+   "test_sessions": [
+    "1test"
+   ],
+   "validation_ratio": 0
+  }
+ },
+ "preprocessing": {
+  "trials": {
+   "on_recordings": [
+    {
+     "SelectChannels": {
+      "types": [
+       "eeg"
+      ]
+     }
+    },
+    {
+     "ToMicrovolts": {}
+    },
+    {
+     "BandpassFilter": {
+      "sfreq": 250,
+      "l_freq": 0.5,
+      "h_freq": null
+     }
+    }
+   ],
+   "epoching": {
+    "EventEpoching": {
+     "tmin": 0,
+     "tmax": 4
+    }
+   }
+  },
+  "split": [
+   {
+    "EuclideanAlignment": {
+     "test_reference": "test"
+    }
+   },
+   {
+    "ChannelStandardization": {}
+   }
+  ]
+ },
+ "model": {
+  "NNWrapper": {
+   "nn_model": {
+    "FragmentModel": {
+     "specs": "$specs",
+     "hparams": {
+      "FragmentHParams": {}
+     },
+     "blocks": [
+      {
+       "Chain": {
+        "blocks": [
+         {
+          "SincResample": {
+           "orig_freq": "$sfreq",
+           "new_freq": 95
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Conv1d>",
+           "out_channels": 85,
+           "kernel_size": 15,
+           "padding": 7,
+           "bias": false
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<BatchNorm1d>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<ReLU>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Conv1d>",
+           "out_channels": 85,
+           "kernel_size": 15,
+           "padding": 7,
+           "bias": false
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<BatchNorm1d>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<MaxPool1d>",
+           "kernel_size": 2
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<ReLU>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Conv1d>",
+           "out_channels": 85,
+           "kernel_size": 15,
+           "padding": 7,
+           "bias": false
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<BatchNorm1d>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<ReLU>"
+          }
+         },
+         {
+          "Reduce": {
+           "dim": -1,
+           "mode": "mean"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": "$n_classes"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "training": {
+    "SingleRun": {
+     "config": {
+      "TrainerConfig": {
+       "n_epochs": 50,
+       "batch_size": 16,
+       "lr": 0.001,
+       "scheduler": "step",
+       "scheduler_kwargs": {
+        "step_size": 40,
+        "gamma": 0.1
+       },
+       "callbacks": [
+        {
+         "AugmentationCallback": {
+          "augmentations": [
+           {
+            "MixupAugmentation": {
+             "n_classes": "$n_classes"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    }
+   },
+   "test_time": [
+    {
+     "BatchNormOnTest": {}
+    }
+   ]
+  }
+ }
+}

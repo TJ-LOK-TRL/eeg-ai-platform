@@ -1,0 +1,98 @@
+{
+  "engine_commit": "4b16e52a445e54781f4a77ab1c447c8c53040c92",
+  "summary": {
+    "paper_reported": 0.437,
+    "true_labels_mean": 0.399783709184872,
+    "null_mean_of_means": 0.4037691607939864,
+    "null_95th_percentile_of_means": 0.41799026603241723,
+    "null_max_of_means": 0.4210143880667137,
+    "p_value_mean": 0.7029702970297029,
+    "permutations": 100,
+    "shuffle": "within each session",
+    "k_sweep": "every K from 1 to 2816",
+    "seed": 42,
+    "seconds": 22403.819138089195
+  },
+  "per_subject": {
+    "1": {
+      "n_trials": 200,
+      "true_labels": 0.45,
+      "true_labels_best_k": 183,
+      "null_mean": 0.41174999999999995,
+      "null_95th_percentile": 0.45499999999999996,
+      "p_value": 0.09900990099009901
+    },
+    "2": {
+      "n_trials": 240,
+      "true_labels": 0.39166666666666666,
+      "true_labels_best_k": 177,
+      "null_mean": 0.4169583333333333,
+      "null_95th_percentile": 0.46270833333333333,
+      "p_value": 0.8811881188118812
+    },
+    "3": {
+      "n_trials": 180,
+      "true_labels": 0.40555555555555556,
+      "true_labels_best_k": 697,
+      "null_mean": 0.4322777777777778,
+      "null_95th_percentile": 0.4891666666666667,
+      "p_value": 0.8712871287128713
+    },
+    "4": {
+      "n_trials": 240,
+      "true_labels": 0.3875,
+      "true_labels_best_k": 1,
+      "null_mean": 0.39616666666666667,
+      "null_95th_percentile": 0.4416666666666666,
+      "p_value": 0.6138613861386139
+    },
+    "5": {
+      "n_trials": 240,
+      "true_labels": 0.36250000000000004,
+      "true_labels_best_k": 1,
+      "null_mean": 0.3961666666666667,
+      "null_95th_percentile": 0.4291666666666667,
+      "p_value": 0.9405940594059405
+    },
+    "6": {
+      "n_trials": 216,
+      "true_labels": 0.3564482029598309,
+      "true_labels_best_k": 1,
+      "null_mean": 0.38330549682875265,
+      "null_95th_percentile": 0.4172463002114165,
+      "p_value": 1.0
+    },
+    "7": {
+      "n_trials": 240,
+      "true_labels": 0.37500000000000006,
+      "true_labels_best_k": 221,
+      "null_mean": 0.3912500000000001,
+      "null_95th_percentile": 0.4210416666666667,
+      "p_value": 0.7722772277227723
+    },
+    "8": {
+      "n_trials": 200,
+      "true_labels": 0.49000000000000005,
+      "true_labels_best_k": 308,
+      "null_mean": 0.42815,
+      "null_95th_percentile": 0.48524999999999996,
+      "p_value": 0.0594059405940594
+    },
+    "9": {
+      "n_trials": 240,
+      "true_labels": 0.4,
+      "true_labels_best_k": 38,
+      "null_mean": 0.3960416666666666,
+      "null_95th_percentile": 0.44625000000000004,
+      "p_value": 0.40594059405940597
+    },
+    "10": {
+      "n_trials": 240,
+      "true_labels": 0.3791666666666666,
+      "true_labels_best_k": 1,
+      "null_mean": 0.38562499999999994,
+      "null_95th_percentile": 0.4208333333333334,
+      "p_value": 0.6237623762376238
+    }
+  }
+}

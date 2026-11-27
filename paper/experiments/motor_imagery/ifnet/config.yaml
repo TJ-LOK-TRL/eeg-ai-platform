@@ -1,0 +1,69 @@
+# IFNet (Wang et al. 2023), BCI IV 2a cross-session, reported 78.21% (the table in the
+# authors' repository, results.png). Session T trains, session E tests. As the paper and
+# the authors' code:
+#   trials 0-4 s in microvolts, each whole trial causally band-passed (Butterworth order
+#   5, zero initial state at the trial's start) into 4-16 and 16-40 Hz, the two bands
+#   stacked along the channels;
+#   training on random 3 s crops of them with random erasing, each batch repeated 5
+#   times, each copy with one crop start for all its trials (repeated trial augmentation);
+#   validation and test on the fixed crop 0.5-3.5 s;
+#   AdamW lr 2^-12, weight decay 0.01 except on 1-D parameters (biases, norms; the
+#   authors' config.py and build_optimizer), batch 32 dropping the last incomplete one,
+#   1000 epochs, keeping the epoch whose validation loss is more than 1% below the
+#   previous best;
+#   then a second run on all of T from that epoch's weights and optimizer, until the loss
+#   of the training and validation trials (fixed window, eval mode) reaches that of the
+#   training trials at the chosen epoch (within_subject.py), at most 500 epochs.
+#   Validation the last 20% of each class's trials of session T (14 per class).
+# The network follows the paper's IFNet (the code's within_subject.py imports a later
+# IFNetV2 and adds CutMix).
+# Not done: their 5 folds x 2 repeats, each fold validating once, the ten averaged; their
+# folds are 15 trials per class, the last one wrapping round to trials 1-3 of each class
+# (60 validation trials; here 56, 48 of them shared).
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test]}
+preprocessing:
+  trials:
+    on_recordings:
+      - SelectChannels: {types: [eeg]}
+      - ToMicrovolts: {}
+    epoching:
+      EventEpoching: {tmin: 0.0, tmax: 4.0}
+  split:
+    - FilterBank:
+        filters:
+          - CausalBandpassFilter: {sfreq: 250.0, l_freq: 4.0, h_freq: 16.0, order: 5}
+          - CausalBandpassFilter: {sfreq: 250.0, l_freq: 16.0, h_freq: 40.0, order: 5}
+    - RandomCropAugmentation: {window_size: 750}
+evaluation:
+  SessionSplitEvaluator:
+    train_sessions: [0train]
+    test_sessions: [1test]
+    validation_ratio: 0.2
+    validation_split: {LastTrialsHoldout: {per_class: true}}
+model:
+  NNWrapper:
+    nn_model:
+      IFNetModel: {specs: $specs, hparams: {IFNetHParams: {n_bands: 2}}}
+    training:
+      RetrainOnValidation:
+        config:
+          TrainerConfig:
+            n_epochs: 1000
+            batch_size: 32
+            drop_last: true
+            lr: 0.000244140625
+            optimizer: adamw
+            weight_decay: 0.01
+            param_group_overrides:
+              - {ndim: 1, weight_decay: 0.0}
+            callbacks:
+              - AugmentationCallback:
+                  augmentations:
+                    - RandomCropAugmentation: {window_size: 750, eval_start: 125, same_start_per_batch: true}
+                    - RandomErasingAugmentation: {}
+                  repeats: 5
+              - BestModelCallback: {monitor: val_loss, mode: min, min_rel_delta: 0.01}
+        monitor_on: train_and_validation
+        max_epochs: 500
+        target_inclusive: true

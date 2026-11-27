@@ -1,0 +1,52 @@
+# ShallowConvNet (Schirrmeister et al. 2017), BCI IV 2a, session T trains, session E
+# tests. Reported 73.7% with cropped training (Table 2, 0-38 Hz); for the shallow
+# ConvNet, cropped and trialwise training did not differ significantly (P > 0.1, Fig. 13).
+# As the authors' braindecode code (examples/bcic_iv_2a.py, experiment.py):
+#   each session's recordings in microvolts, joined end to end, causally low-passed at
+#   38 Hz (Butterworth order 3) and standardised by exponential moving statistics;
+#   window -0.5-4.0 s at 250 Hz;
+#   Adam 1e-3, batch 60, up to 1600 epochs, stopping when the validation accuracy has not
+#   improved for 160 epochs, the latest epoch of best validation accuracy kept;
+#   then a second run on all of T from that epoch's weights and optimizer, until the
+#   validation loss falls below the first run's training loss (or as many epochs again);
+#   after each optimizer step, in both runs, the weights renormalised to a norm of at most
+#   2 per unit, the classifier's 0.5 (braindecode's MaxNormDefaultConstraint).
+#   Validation the last 20% of session T's trials, in recording order.
+# Not done: cropped decoding; braindecode standardises its first 1000 samples across
+# channels, here per channel; it reads each session's whole recording, here MOABB's six
+# runs joined end to end; it balances its batches (4 of 57-58 trials), here 60, 60, 60, 50.
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test]}
+preprocessing:
+  trials:
+    on_recordings:
+      - SelectChannels: {types: [eeg]}
+      - ToMicrovolts: {}
+      - ConcatenateRecordings: {by: session}
+      - CausalBandpassFilter: {sfreq: 250.0, l_freq: 0.0, h_freq: 38.0, order: 3}
+      - ExponentialMovingStandardize: {factor_new: 0.001, init_block_size: 1000, eps: 0.0001}
+    epoching:
+      EventEpoching: {tmin: -0.5, tmax: 4.0}
+evaluation:
+  SessionSplitEvaluator:
+    train_sessions: [0train]
+    test_sessions: [1test]
+    validation_ratio: 0.2
+    validation_split: {LastTrialsHoldout: {}}
+model:
+  NNWrapper:
+    nn_model:
+      ShallowConvNet: {specs: $specs, hparams: {ShallowConvNetHParams: {}}}
+    training:
+      RetrainOnValidation:
+        config:
+          TrainerConfig:
+            n_epochs: 1600
+            batch_size: 60
+            lr: 0.001
+            callbacks:
+              - EarlyStoppingCallback: {monitor: val_acc, mode: max, patience: 160, min_delta: 0.0, ties: last}
+              - MaxNormConstraint: {max_norm: 2.0, last_max_norm: 0.5}
+        monitor_on: validation
+        check_before_training: true
+        target_inclusive: false

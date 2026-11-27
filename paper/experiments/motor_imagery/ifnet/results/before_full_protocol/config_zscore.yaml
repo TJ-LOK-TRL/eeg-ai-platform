@@ -1,0 +1,31 @@
+# IFNet (Wang et al. 2023), BCI IV 2a cross-session, reported 78.21%.
+# Window 0.5-3.5 s at 250 Hz, AdamW lr 2^-12 and weight decay 0.01 (the authors'
+# config.py), batch 32, up to 1000 epochs, weights of lowest validation loss kept (validation: 20% of session T). Session T trains,
+# session E tests. Our own choices: a 0.5-45 Hz band-pass of the data (the paper
+# applies none, its filter bank being in the network) and early stopping after 200
+# epochs without improvement (the paper trains 1000 epochs and keeps the best).
+# Not done: training on random 3 s crops of 0-4 s with random erasing, its second
+# training stage on all of session T, its 5 folds x 2 repeats.
+# Variant: config.yaml plus a per-trial standardisation.
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test], tmin: 0.5, tmax: 3.5, fmin: 0.5, fmax: 45, resample: 250}
+preprocessing:
+  # Per trial and channel: zero mean, unit variance (the engine's standard MI preprocessing).
+  split:
+    - ZScoreNormalizer: {}
+evaluation:
+  SessionSplitEvaluator: {train_sessions: [0train], test_sessions: [1test], validation_ratio: 0.2}
+model:
+  NNWrapper:
+    nn_model:
+      IFNetModel: {specs: $specs, hparams: {IFNetHParams: {}}}
+    config:
+      TrainerConfig:
+        n_epochs: 1000
+        batch_size: 32
+        lr: 0.000244140625
+        optimizer: adamw
+        weight_decay: 0.01
+        callbacks:
+          - EarlyStoppingCallback: {patience: 200}
+          - BestModelCallback: {monitor: val_loss, mode: min}

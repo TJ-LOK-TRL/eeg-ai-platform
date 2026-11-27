@@ -1,0 +1,319 @@
+{
+ "dataset": {
+  "InnerSpeech": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "condition": 1,
+   "derivative": "unfiltered_1024",
+   "remove_emg_trials": false
+  }
+ },
+ "evaluation": {
+  "IntraSubjectFixedEvaluator": {
+   "test_ratio": 0.2,
+   "validation_ratio": 0.2,
+   "random_state": 1,
+   "test_split": {
+    "RandomHoldout": {
+     "stratify": false
+    }
+   },
+   "validation_split": {
+    "RandomHoldout": {
+     "stratify": false
+    }
+   }
+  }
+ },
+ "preprocessing": {
+  "trials": {
+   "on_recordings": [
+    {
+     "ToMicrovolts": {}
+    }
+   ],
+   "epoching": {
+    "EventEpoching": {
+     "tmin": 0.5,
+     "tmax": 2.5
+    }
+   }
+  },
+  "split": [
+   {
+    "RandomCropAugmentation": {
+     "window_size": 1024
+    }
+   }
+  ]
+ },
+ "model": {
+  "NNWrapper": {
+   "nn_model": {
+    "FragmentModel": {
+     "specs": "$specs",
+     "hparams": {
+      "FragmentHParams": {}
+     },
+     "blocks": [
+      {
+       "Chain": {
+        "blocks": [
+         {
+          "Permute": {
+           "dims": [
+            0,
+            2,
+            1
+           ]
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<BatchNorm1d>"
+          }
+         },
+         {
+          "Parallel": {
+           "fuse": "add",
+           "blocks": [
+            {
+             "Chain": {
+              "blocks": [
+               {
+                "LayerBlock": {
+                 "layer_cls": "<Conv1d>",
+                 "out_channels": 128,
+                 "kernel_size": 3,
+                 "stride": 1,
+                 "padding": 1
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<TransformerEncoderLayer>",
+                 "nhead": 4,
+                 "dim_feedforward": 256
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<TransformerEncoderLayer>",
+                 "nhead": 4,
+                 "dim_feedforward": 256
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<TransformerEncoderLayer>",
+                 "nhead": 4,
+                 "dim_feedforward": 256
+                }
+               }
+              ]
+             }
+            },
+            {
+             "Chain": {
+              "blocks": [
+               {
+                "Permute": {
+                 "dims": [
+                  0,
+                  2,
+                  1
+                 ]
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<Conv1d>",
+                 "out_channels": 128,
+                 "kernel_size": 3,
+                 "stride": 1,
+                 "padding": 1
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<TransformerEncoderLayer>",
+                 "nhead": 4,
+                 "dim_feedforward": 256
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<TransformerEncoderLayer>",
+                 "nhead": 4,
+                 "dim_feedforward": 256
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<TransformerEncoderLayer>",
+                 "nhead": 4,
+                 "dim_feedforward": 256
+                }
+               },
+               {
+                "LayerBlock": {
+                 "layer_cls": "<Upsample>",
+                 "size": 128
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "Permute": {
+           "dims": [
+            0,
+            2,
+            1
+           ]
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<TransformerEncoderLayer>",
+           "nhead": 4,
+           "dim_feedforward": 256,
+           "batch_first": true
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<TransformerEncoderLayer>",
+           "nhead": 4,
+           "dim_feedforward": 256,
+           "batch_first": true
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<TransformerEncoderLayer>",
+           "nhead": 4,
+           "dim_feedforward": 256,
+           "batch_first": true
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<TransformerEncoderLayer>",
+           "nhead": 4,
+           "dim_feedforward": 256,
+           "batch_first": true
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<TransformerEncoderLayer>",
+           "nhead": 4,
+           "dim_feedforward": 256,
+           "batch_first": true
+          }
+         },
+         {
+          "Permute": {
+           "dims": [
+            0,
+            2,
+            1
+           ]
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<BatchNorm1d>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Flatten>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": 128
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<RReLU>",
+           "lower": 0.1,
+           "upper": 0.3
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Dropout>",
+           "p": 0.1
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": "$n_classes"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "training": {
+    "SingleRun": {
+     "config": {
+      "TrainerConfig": {
+       "n_epochs": 1000,
+       "batch_size": 128,
+       "lr": 0.001,
+       "optimizer": "adam",
+       "callbacks": [
+        {
+         "AugmentationCallback": {
+          "augmentations": [
+           {
+            "RandomCropAugmentation": {
+             "window_size": 1024,
+             "train_starts": [
+              0,
+              1024
+             ],
+             "eval_start": 1024
+            }
+           }
+          ]
+         }
+        },
+        {
+         "EarlyStoppingCallback": {
+          "monitor": "val_acc",
+          "mode": "max",
+          "patience": 301,
+          "min_delta": 0
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

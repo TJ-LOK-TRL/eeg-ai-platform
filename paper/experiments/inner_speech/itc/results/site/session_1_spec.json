@@ -1,0 +1,58 @@
+{
+ "dataset": {
+  "InnerSpeech": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "condition": 1,
+   "sessions": [
+    1
+   ]
+  }
+ },
+ "evaluation": {
+  "IntraSubjectKFoldEvaluator": {
+   "n_splits": 5,
+   "validation_ratio": 0
+  }
+ },
+ "preprocessing": {
+  "trials": {
+   "epoching": {
+    "EventEpoching": {
+     "tmin": 0,
+     "tmax": 2.5
+    }
+   }
+  }
+ },
+ "model": {
+  "EncoderClassifierWrapper": {
+   "encoder": {
+    "ITCEncoder": {
+     "specs": "$specs",
+     "hparams": {
+      "ITCHParams": {
+       "time_origin": 0.5,
+       "phase_error": "relative"
+      }
+     }
+    }
+   },
+   "classifier": {
+    "SVMClassifier": {
+     "scale": false
+    }
+   }
+  }
+ }
+}

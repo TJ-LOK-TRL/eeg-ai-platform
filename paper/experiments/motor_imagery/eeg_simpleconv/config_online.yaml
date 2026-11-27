@@ -1,0 +1,41 @@
+# EEG-SimpleConv (El Ouahidi et al. 2024), BCI IV 2a within-subject, the paper's online
+# evaluation (Table III, online W-S: 70.0%): no statistics of the test session ("we compute
+# the statistics of the BNs and EA only on the calibration part of each subject"). As
+# config.yaml, but as the authors' online code (prepro_online.ipynb; scripts.py with
+# online=True, test(..., bn=False)): the test session aligned by the training session's
+# reference, and predicted in eval mode, every BatchNorm with the running statistics of
+# the (mixup) training batches. Only the online run's settings are missing from their
+# run_results.ipynb.
+# The channel standardisation and the 5 initialisations (seeds 42-46) as config.yaml.
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test]}
+preprocessing:
+  trials:
+    on_recordings:
+      - SelectChannels: {types: [eeg]}
+      - ToMicrovolts: {}
+      - BandpassFilter: {sfreq: 250.0, l_freq: 0.5, h_freq: null}
+    epoching:
+      EventEpoching: {tmin: 0.0, tmax: 4.0}
+  split:
+    - EuclideanAlignment: {test_reference: train}
+    - ChannelStandardization: {}
+evaluation:
+  SessionSplitEvaluator: {train_sessions: [0train], test_sessions: [1test], validation_ratio: 0.0}
+model:
+  NNWrapper:
+    nn_model:
+      EEGSimpleConvModel: {specs: $specs, hparams: {EEGSimpleConvHParams: {}}}
+    training:
+      SingleRun:
+        config:
+          TrainerConfig:
+            n_epochs: 50
+            batch_size: 16
+            lr: 0.001
+            scheduler: step
+            scheduler_kwargs: {step_size: 40, gamma: 0.1}
+            callbacks:
+              - AugmentationCallback:
+                  augmentations:
+                    - MixupAugmentation: {n_classes: $n_classes}

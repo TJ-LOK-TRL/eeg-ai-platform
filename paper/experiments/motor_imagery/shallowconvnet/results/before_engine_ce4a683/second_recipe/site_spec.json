@@ -1,0 +1,146 @@
+{
+ "dataset": {
+  "BCICompIV2a": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sessions": [
+    "0train",
+    "1test"
+   ],
+   "tmin": -0.5,
+   "tmax": 4,
+   "fmin": 0.5,
+   "fmax": 38,
+   "resample": 250
+  }
+ },
+ "evaluation": {
+  "SessionSplitEvaluator": {
+   "train_sessions": [
+    "0train"
+   ],
+   "test_sessions": [
+    "1test"
+   ],
+   "validation_ratio": 0.2
+  }
+ },
+ "model": {
+  "NNWrapper": {
+   "nn_model": {
+    "FragmentModel": {
+     "specs": "$specs",
+     "hparams": {
+      "FragmentHParams": {}
+     },
+     "blocks": [
+      {
+       "Chain": {
+        "blocks": [
+         {
+          "EinopsRearrange": {
+           "pattern": "b c t -> b 1 c t"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Conv2d>",
+           "out_channels": 40,
+           "kernel_size": [
+            1,
+            25
+           ],
+           "bias": false
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Conv2d>",
+           "out_channels": 40,
+           "kernel_size": [
+            "$n_channels",
+            1
+           ],
+           "bias": false
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<BatchNorm2d>"
+          }
+         },
+         {
+          "Square": {}
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<AvgPool2d>",
+           "kernel_size": [
+            1,
+            75
+           ],
+           "stride": [
+            1,
+            15
+           ]
+          }
+         },
+         {
+          "SafeLog": {
+           "min_val": 1e-06
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Dropout>",
+           "p": 0.5
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Flatten>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": "$n_classes"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "config": {
+    "TrainerConfig": {
+     "n_epochs": 500,
+     "lr": 0.001,
+     "callbacks": [
+      {
+       "EarlyStoppingCallback": {
+        "patience": 100
+       }
+      },
+      {
+       "BestModelCallback": {
+        "monitor": "val_loss",
+        "mode": "min"
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

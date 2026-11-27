@@ -1,0 +1,207 @@
+{
+ "seed": 44,
+ "dataset": {
+  "BCICompIV2a": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sessions": [
+    "0train",
+    "1test"
+   ]
+  }
+ },
+ "evaluation": {
+  "SessionSplitEvaluator": {
+   "train_sessions": [
+    "0train"
+   ],
+   "test_sessions": [
+    "1test"
+   ],
+   "validation_ratio": 0.2,
+   "validation_split": {
+    "LastTrialsHoldout": {}
+   }
+  }
+ },
+ "preprocessing": {
+  "trials": {
+   "on_recordings": [
+    {
+     "SelectChannels": {
+      "types": [
+       "eeg"
+      ]
+     }
+    },
+    {
+     "ToMicrovolts": {}
+    },
+    {
+     "ConcatenateRecordings": {
+      "by": "session"
+     }
+    },
+    {
+     "CausalBandpassFilter": {
+      "sfreq": 250,
+      "l_freq": 0,
+      "h_freq": 38,
+      "order": 3
+     }
+    },
+    {
+     "ExponentialMovingStandardize": {
+      "factor_new": 0.001,
+      "init_block_size": 1000,
+      "eps": 0.0001
+     }
+    }
+   ],
+   "epoching": {
+    "EventEpoching": {
+     "tmin": -0.5,
+     "tmax": 4
+    }
+   }
+  }
+ },
+ "model": {
+  "NNWrapper": {
+   "nn_model": {
+    "FragmentModel": {
+     "specs": "$specs",
+     "hparams": {
+      "FragmentHParams": {}
+     },
+     "blocks": [
+      {
+       "Chain": {
+        "blocks": [
+         {
+          "EinopsRearrange": {
+           "pattern": "b c t -> b 1 c t"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Conv2d>",
+           "out_channels": 40,
+           "kernel_size": [
+            1,
+            25
+           ],
+           "bias": false,
+           "init": "xavier_uniform"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Conv2d>",
+           "out_channels": 40,
+           "kernel_size": [
+            "$n_channels",
+            1
+           ],
+           "bias": false,
+           "init": "xavier_uniform"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<BatchNorm2d>"
+          }
+         },
+         {
+          "Square": {}
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<AvgPool2d>",
+           "kernel_size": [
+            1,
+            75
+           ],
+           "stride": [
+            1,
+            15
+           ]
+          }
+         },
+         {
+          "SafeLog": {
+           "min_val": 1e-06
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Dropout>",
+           "p": 0.5
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Flatten>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": "$n_classes",
+           "init": {
+            "uniform": {
+             "a": "=-sqrt(6 / ((40 + $n_classes) * (floor(($n_times - 75) / 15) + 1)))",
+             "b": "=sqrt(6 / ((40 + $n_classes) * (floor(($n_times - 75) / 15) + 1)))"
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "training": {
+    "RetrainOnValidation": {
+     "config": {
+      "TrainerConfig": {
+       "n_epochs": 1600,
+       "batch_size": 60,
+       "lr": 0.001,
+       "callbacks": [
+        {
+         "EarlyStoppingCallback": {
+          "monitor": "val_acc",
+          "mode": "max",
+          "patience": 160,
+          "min_delta": 0,
+          "ties": "last"
+         }
+        },
+        {
+         "MaxNormConstraint": {
+          "max_norm": 2,
+          "last_max_norm": 0.5
+         }
+        }
+       ]
+      }
+     },
+     "monitor_on": "validation",
+     "check_before_training": true,
+     "target_inclusive": false
+    }
+   }
+  }
+ }
+}

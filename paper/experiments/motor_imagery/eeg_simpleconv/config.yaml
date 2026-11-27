@@ -1,0 +1,49 @@
+# EEG-SimpleConv (El Ouahidi et al. 2024), BCI IV 2a within-subject, session T trains,
+# session E tests: 78.4% (Table II, offline W-S; the authors' run_results.ipynb has two
+# within-subject runs, 78.2% and 76.7%).
+# As the authors' code (create_datasets.ipynb, scripts/scripts.py, run_results.ipynb):
+#   22 EEG channels, 250 Hz, window 0-4 s, high-pass 0.5 Hz (the paper's; the code's
+#   MOABB call sets fmin 0);
+#   Euclidean alignment per subject and session, the test session aligned by its own
+#   trials (transductive), then each channel standardised by the training trials' mean
+#   and std (one each, over trials and time points; scripts.py, loaders);
+#   resampling to 95 Hz inside the network; Adam 1e-3, batch 16, 50 epochs, lr x0.1 at
+#   epoch 40, mixup with one uniform coefficient per batch (Beta(1, 1)), no validation;
+#   at test, every BatchNorm normalises with the statistics of the whole test session
+#   (their BN trick).
+# Their 5 initialisations per subject (runs=5), averaged: 5 runs of this config with the
+# global seeds 42-46 (run_engine.py --seed, variants.py).
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test]}
+preprocessing:
+  trials:
+    on_recordings:
+      - SelectChannels: {types: [eeg]}
+      - ToMicrovolts: {}
+      - BandpassFilter: {sfreq: 250.0, l_freq: 0.5, h_freq: null}
+    epoching:
+      EventEpoching: {tmin: 0.0, tmax: 4.0}
+  split:
+    - EuclideanAlignment: {test_reference: test}
+    - ChannelStandardization: {}
+evaluation:
+  SessionSplitEvaluator: {train_sessions: [0train], test_sessions: [1test], validation_ratio: 0.0}
+model:
+  NNWrapper:
+    nn_model:
+      EEGSimpleConvModel: {specs: $specs, hparams: {EEGSimpleConvHParams: {}}}
+    training:
+      SingleRun:
+        config:
+          TrainerConfig:
+            n_epochs: 50
+            batch_size: 16
+            lr: 0.001
+            scheduler: step
+            scheduler_kwargs: {step_size: 40, gamma: 0.1}
+            callbacks:
+              - AugmentationCallback:
+                  augmentations:
+                    - MixupAugmentation: {n_classes: $n_classes}
+    test_time:
+      - BatchNormOnTest: {}

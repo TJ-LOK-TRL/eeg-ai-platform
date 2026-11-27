@@ -1,0 +1,31 @@
+# ShallowConvNet (Schirrmeister et al. 2017), BCI IV 2a, session T trains, session E
+# tests. Reported 73.7% with cropped training (Table 2, 0-38 Hz); about 73.3% trialwise
+# (the paper's Fig. 10, cropped minus trialwise per subject).
+# As the authors' braindecode code (examples/bcic_iv_2a.py, experiment.py): window
+# -0.5-4.0 s at 250 Hz, Adam 1e-3, batch 60, up to 1600 epochs, stopping when the
+# validation accuracy has not improved for 160 epochs, the best-validation weights kept;
+# validation 20% of session T.
+# Not done: their second training stage on all of T, exponential moving standardisation,
+# a causal 0-38 Hz low-pass (here MOABB's zero-phase 0.5-38 Hz), the max-norm
+# constraints, a chronological (not shuffled) validation split.
+# Variant: config.yaml plus a per-trial standardisation.
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test], tmin: -0.5, tmax: 4.0, fmin: 0.5, fmax: 38, resample: 250}
+preprocessing:
+  # Per trial and channel: zero mean, unit variance (the engine's standard MI preprocessing).
+  split:
+    - ZScoreNormalizer: {}
+evaluation:
+  SessionSplitEvaluator: {train_sessions: [0train], test_sessions: [1test], validation_ratio: 0.2}
+model:
+  NNWrapper:
+    nn_model:
+      ShallowConvNet: {specs: $specs, hparams: {ShallowConvNetHParams: {}}}
+    config:
+      TrainerConfig:
+        n_epochs: 1600
+        batch_size: 60
+        lr: 0.001
+        callbacks:
+          - EarlyStoppingCallback: {monitor: val_acc, mode: max, patience: 160}
+          - BestModelCallback: {monitor: val_acc, mode: max}

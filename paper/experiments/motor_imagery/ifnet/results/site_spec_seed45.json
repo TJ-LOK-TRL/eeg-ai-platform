@@ -1,0 +1,289 @@
+{
+ "seed": 45,
+ "dataset": {
+  "BCICompIV2a": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "sessions": [
+    "0train",
+    "1test"
+   ]
+  }
+ },
+ "evaluation": {
+  "SessionSplitEvaluator": {
+   "train_sessions": [
+    "0train"
+   ],
+   "test_sessions": [
+    "1test"
+   ],
+   "validation_ratio": 0.2,
+   "validation_split": {
+    "LastTrialsHoldout": {
+     "per_class": true
+    }
+   }
+  }
+ },
+ "preprocessing": {
+  "trials": {
+   "on_recordings": [
+    {
+     "SelectChannels": {
+      "types": [
+       "eeg"
+      ]
+     }
+    },
+    {
+     "ToMicrovolts": {}
+    }
+   ],
+   "epoching": {
+    "EventEpoching": {
+     "tmin": 0,
+     "tmax": 4
+    }
+   }
+  },
+  "split": [
+   {
+    "FilterBank": {
+     "filters": [
+      {
+       "CausalBandpassFilter": {
+        "sfreq": 250,
+        "l_freq": 4,
+        "h_freq": 16,
+        "order": 5
+       }
+      },
+      {
+       "CausalBandpassFilter": {
+        "sfreq": 250,
+        "l_freq": 16,
+        "h_freq": 40,
+        "order": 5
+       }
+      }
+     ]
+    }
+   },
+   {
+    "RandomCropAugmentation": {
+     "window_size": 750
+    }
+   }
+  ]
+ },
+ "model": {
+  "NNWrapper": {
+   "nn_model": {
+    "FragmentModel": {
+     "specs": "$specs",
+     "hparams": {
+      "FragmentHParams": {}
+     },
+     "blocks": [
+      {
+       "InitScope": {
+        "init": {
+         "trunc_normal": {
+          "std": 0.01
+         }
+        },
+        "block": {
+         "Chain": {
+          "blocks": [
+           {
+            "EinopsRearrange": {
+             "pattern": "b (k c) t -> b k c t",
+             "k": 2
+            }
+           },
+           {
+            "Parallel": {
+             "fuse": "add",
+             "blocks": [
+              {
+               "Chain": {
+                "blocks": [
+                 {
+                  "Select": {
+                   "dim": 0,
+                   "index": 0
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<Conv1d>",
+                   "out_channels": 64,
+                   "kernel_size": 1,
+                   "bias": false
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<BatchNorm1d>"
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<Conv1d>",
+                   "out_channels": 64,
+                   "kernel_size": 63,
+                   "padding": 31,
+                   "groups": 64,
+                   "bias": false
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<BatchNorm1d>"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "Chain": {
+                "blocks": [
+                 {
+                  "Select": {
+                   "dim": 0,
+                   "index": 1
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<Conv1d>",
+                   "out_channels": 64,
+                   "kernel_size": 1,
+                   "bias": false
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<BatchNorm1d>"
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<Conv1d>",
+                   "out_channels": 64,
+                   "kernel_size": 31,
+                   "padding": 15,
+                   "groups": 64,
+                   "bias": false
+                  }
+                 },
+                 {
+                  "LayerBlock": {
+                   "layer_cls": "<BatchNorm1d>"
+                  }
+                 }
+                ]
+               }
+              }
+             ]
+            }
+           },
+           {
+            "LayerBlock": {
+             "layer_cls": "<GELU>"
+            }
+           },
+           {
+            "LayerBlock": {
+             "layer_cls": "<AvgPool1d>",
+             "kernel_size": 125,
+             "stride": 125
+            }
+           },
+           {
+            "LayerBlock": {
+             "layer_cls": "<Dropout>",
+             "p": 0.5
+            }
+           },
+           {
+            "LayerBlock": {
+             "layer_cls": "<Flatten>"
+            }
+           },
+           {
+            "LayerBlock": {
+             "layer_cls": "<Linear>",
+             "out_features": "$n_classes"
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "training": {
+    "RetrainOnValidation": {
+     "config": {
+      "TrainerConfig": {
+       "n_epochs": 1000,
+       "batch_size": 32,
+       "drop_last": true,
+       "lr": 0.000244140625,
+       "optimizer": "adamw",
+       "weight_decay": 0.01,
+       "param_group_overrides": [
+        {
+         "ndim": 1,
+         "weight_decay": 0
+        }
+       ],
+       "callbacks": [
+        {
+         "AugmentationCallback": {
+          "augmentations": [
+           {
+            "RandomCropAugmentation": {
+             "window_size": 750,
+             "eval_start": 125,
+             "same_start_per_batch": true
+            }
+           },
+           {
+            "RandomErasingAugmentation": {}
+           }
+          ],
+          "repeats": 5
+         }
+        },
+        {
+         "BestModelCallback": {
+          "monitor": "val_loss",
+          "mode": "min",
+          "min_rel_delta": 0.01
+         }
+        }
+       ]
+      }
+     },
+     "monitor_on": "train_and_validation",
+     "max_epochs": 500,
+     "target_inclusive": true
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,44 @@
+# NetTraST as the authors' notebook defines it (../notebook_model.py), block by block, for
+# trials of 128 channels x 1024 samples. Each nn.TransformerEncoder of the notebook is its
+# layers in sequence (TransformerEncoderLayer blocks; d_model is the input's last size). As
+# there, the two branch transformers are not batch_first: each receives (batch, X, features)
+# and attends across the trials of the batch. The last transformer attends along the
+# notebook's sequence axis (its permute(2, 0, 1) then permute(1, 2, 0)), here batch_first
+# between two transposes. PyTorch's default initialisation, as the notebook, except that
+# the notebook's encoder copies one initial layer into all of its layers.
+FragmentModel:
+  specs: $specs
+  hparams: {FragmentHParams: {}}
+  blocks:
+    - Permute: {dims: [0, 2, 1]}                           # (time, channels), the notebook's input
+    - LayerBlock: {layer_cls: <BatchNorm1d>}               # over the 1024 time positions
+    - Parallel:
+        fuse: add
+        blocks:
+          - Chain:
+              blocks:
+                - LayerBlock: {layer_cls: <Conv1d>, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+                - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256}
+                - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256}
+                - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256}
+          - Chain:
+              blocks:
+                - Permute: {dims: [0, 2, 1]}
+                - LayerBlock: {layer_cls: <Conv1d>, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+                - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256}
+                - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256}
+                - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256}
+                - LayerBlock: {layer_cls: <Upsample>, size: 128}
+    - Permute: {dims: [0, 2, 1]}
+    - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256, batch_first: true}
+    - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256, batch_first: true}
+    - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256, batch_first: true}
+    - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256, batch_first: true}
+    - LayerBlock: {layer_cls: <TransformerEncoderLayer>, nhead: 4, dim_feedforward: 256, batch_first: true}
+    - Permute: {dims: [0, 2, 1]}
+    - LayerBlock: {layer_cls: <BatchNorm1d>}
+    - LayerBlock: {layer_cls: <Flatten>}
+    - LayerBlock: {layer_cls: <Linear>, out_features: 128}
+    - LayerBlock: {layer_cls: <RReLU>, lower: 0.1, upper: 0.3}
+    - LayerBlock: {layer_cls: <Dropout>, p: 0.1}
+    - LayerBlock: {layer_cls: <Linear>, out_features: $n_classes}

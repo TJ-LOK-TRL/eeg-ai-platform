@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Env
+.env
+.venv/
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# Generated benchmark reports / result cache
+reports/
+
+# Editors / OS
+.vscode/
+.DS_Store
+
+# Docker
+*.log

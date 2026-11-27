@@ -1,0 +1,50 @@
+# SCCNet (Wei et al. 2019), BCI IV 2a, individual scheme: session T trains, session E
+# tests. About 63.5% for (Nu, Nt) = (22, 1): the mean of the Ind. bars of the paper's
+# Fig. 3 (Fig. 2(c) reads about 62.3%); its Table I's 74.1% adds transfer from the other
+# subjects.
+# Data as the paper (Sec. II-A): resampled from 250 to 125 Hz, band-passed 0.5-38 Hz,
+# trials 0.5-4.0 s after the cue. The paper gives dropout 0.5 and an l2 penalty on the
+# convolutions, but no optimiser, epochs or validation; the training here is its
+# authors' lab code for SCCNet on the same split (CECNL/EEG-KD, train_teacher.py): Adam
+# lr 5e-4 with weight decay 0.1 (in place of the l2 penalty), batch 128, 500 epochs, the
+# weights of lowest validation loss kept (as the EEG-KD paper says; its train_teacher.py
+# discards train_vanilla's reloaded best model and tests the epoch-500 weights),
+# validation 9 trials of each class of session T
+# (1/8 of it). Their code means the last 9 of each class, but takes them after an
+# unstable argsort, so in effect 9 scattered trials per class: here a random 1/8 of T,
+# stratified by class. (EEG-KD's paper reports 80.25% with this recipe on its own
+# 4-38 Hz, 128 Hz data and window; its code keeps the best of 10 seeds by test accuracy.)
+# The band-pass's design is unstated; the paper cites Schirrmeister et al. [11] for it, whose
+# filter is a causal Butterworth of order 3: so is this one (until 2026-10-30, MOABB's
+# zero-phase IIR; those runs are in results/before_causal_filter/).
+dataset:
+  BCICompIV2a: {subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9], sessions: [0train, 1test]}
+preprocessing:
+  trials:
+    on_recordings:
+      - SelectChannels: {types: [eeg]}
+      - ToMicrovolts: {}
+      - Resample: {sfreq_in: 250.0, sfreq_out: 125.0}
+      - CausalBandpassFilter: {sfreq: 125.0, l_freq: 0.5, h_freq: 38.0, order: 3}
+    epoching:
+      EventEpoching: {tmin: 0.5, tmax: 4.0}
+evaluation:
+  SessionSplitEvaluator:
+    train_sessions: [0train]
+    test_sessions: [1test]
+    validation_ratio: 0.125
+    validation_split: {RandomHoldout: {}}
+model:
+  NNWrapper:
+    nn_model:
+      SCCNetModel: {specs: $specs, hparams: {SCCNetHParams: {}}}
+    training:
+      SingleRun:
+        config:
+          TrainerConfig:
+            n_epochs: 500
+            batch_size: 128
+            lr: 0.0005
+            weight_decay: 0.1
+            callbacks:
+              - BestModelCallback: {monitor: val_loss, mode: min}

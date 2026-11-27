@@ -1,0 +1,146 @@
+{
+ "dataset": {
+  "InnerSpeech": {
+   "subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "condition": 1,
+   "remove_emg_trials": false
+  }
+ },
+ "evaluation": {
+  "IntraSubjectKFoldEvaluator": {
+   "n_splits": 4,
+   "validation_ratio": 0.1
+  }
+ },
+ "preprocessing": {
+  "trials": {
+   "epoching": {
+    "EventEpoching": {
+     "tmin": 0,
+     "tmax": 2.5
+    }
+   }
+  },
+  "split": [
+   {
+    "ZScoreNormalizer": {}
+   },
+   {
+    "ClipNormalizer": {
+     "min": -5,
+     "max": 5
+    }
+   }
+  ]
+ },
+ "model": {
+  "NNWrapper": {
+   "nn_model": {
+    "FragmentModel": {
+     "specs": "$specs",
+     "hparams": {
+      "FragmentHParams": {}
+     },
+     "blocks": [
+      {
+       "Chain": {
+        "blocks": [
+         {
+          "EinopsRearrange": {
+           "pattern": "b c t -> b t c"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<RNNBlock>",
+           "input_size": "$n_channels",
+           "hidden_size": 64,
+           "num_layers": 1,
+           "dropout": 0.3,
+           "bidirectional": true,
+           "rnn_type": "lstm"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": 32
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<ReLU>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Dropout>",
+           "p": 0.3
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": 32
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<ReLU>"
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Dropout>",
+           "p": 0.3
+          }
+         },
+         {
+          "LayerBlock": {
+           "layer_cls": "<Linear>",
+           "out_features": "$n_classes"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "training": {
+    "SingleRun": {
+     "config": {
+      "TrainerConfig": {
+       "n_epochs": 400,
+       "batch_size": 64,
+       "lr": 0.01,
+       "optimizer": "sgd",
+       "optimizer_kwargs": {
+        "momentum": 0.9
+       },
+       "weight_decay": 0.0001,
+       "callbacks": [
+        {
+         "EarlyStoppingCallback": {
+          "patience": 50
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -88,10 +88,11 @@ Run from the platform's root, in the engine's Python environment (the engine is 
 
 Every result in the paper's tables is the mean over seeds 42 to 46, except two: BruteExtraTree's
 leaky protocol, which leaves nothing to chance, and Table 2's site column, one run with seed 42
-(below). The rule: a seed varies only what is drawn at random and was not fixed by
-the authors. The division *scheme* (sessions T/E, 5 folds, 4 folds, a 70/30 or 80/20 split) is
-always the authors'; only the *draw* inside it varies, and only where the authors' code does not
-fix it. A split we added to the authors' protocol (a leak-free dev or validation split, or a
+(below). The rule: a seed varies only what is drawn at random and cannot be copied from the
+authors. That is what their code leaves unfixed, and the initial weights even where it sets a
+global seed (IFNet, ShallowConvNet, SCCNet): the same seed in other code draws other weights.
+The division *scheme* (sessions T/E, 5 folds, 4 folds, a 70/30 or 80/20 split) is always the
+authors'; only the *draw* inside it varies, and only where the authors' code does not fix it. A split we added to the authors' protocol (a leak-free dev or validation split, or a
 random validation set standing in for one the authors' code takes otherwise) is ours, so the
 seed draws it too.
 

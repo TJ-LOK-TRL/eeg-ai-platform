@@ -106,9 +106,14 @@ export async function compileExperimentGraph(nodes: Node[], edges: Edge[]): Prom
   if (config.dataset === undefined) delete config.dataset;
   if (config.evaluation === undefined) delete config.evaluation;
 
+  // A parked candidate touching the live graph by any edge is active too (see
+  // reachableFromStart), so two of a kind that has one place in the config is
+  // an error rather than a silent pick of the first.
+  if (preprocessingRefNodes.length > 1) return result('More than one preprocessing pipeline connected to Start - an experiment prepares its trials one way; disconnect the others.');
+  if (trainerNodes.length > 1) return result('More than one Trainer connected to Start - the network trains one way; disconnect the others.');
+
   let stages: PipelineStages | null = null;
-  if (preprocessingRefNodes.length > 0) {
-    // Only the first pipeline is compiled.
+  if (preprocessingRefNodes.length === 1) {
     const node = preprocessingRefNodes[0];
     const savedModelId = Number((node.data as BlockNodeData).block.params.savedModelId);
     if (Number.isFinite(savedModelId)) {

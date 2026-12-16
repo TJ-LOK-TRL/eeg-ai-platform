@@ -18,6 +18,7 @@ from backend.modules.benchmarks.router import router as benchmarks_router
 from backend.modules.catalogs.router import router as catalogs_router
 from backend.modules.datasets.router import router as datasets_router
 from backend.modules.experiments.router import router as experiments_router
+from backend.modules.exports.router import router as exports_router
 from backend.modules.fragments.router import router as fragments_router
 from backend.modules.preprocessing.router import router as preprocessing_router
 from backend.modules.runs.events import RunEventConsumer
@@ -38,6 +39,7 @@ PROTECTED_ROUTERS: List[APIRouter] = [
     fragments_router,
     preprocessing_router,
     experiments_router,
+    exports_router,
     benchmarks_router,
     datasets_router,
     runs_router,

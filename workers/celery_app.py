@@ -18,6 +18,7 @@ celery_app: Celery = Celery(
         'workers.trainer.tasks',
         'workers.experiment.tasks',
         'workers.benchmark.tasks',
+        'workers.export.tasks',
         # Not tasks - Celery signal handlers that report tracked runs'
         # lifecycle to the backend (see common/run_events.py).
         'workers.shared.run_lifecycle',

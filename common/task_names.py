@@ -31,6 +31,10 @@ class TaskName:
     VALIDATE_EXPERIMENT: str = 'workers.experiment.tasks.validate_experiment'
     VALIDATE_BENCHMARK: str = 'workers.benchmark.tasks.validate_benchmark'
 
+    # An experiment written out as plain Python that runs without the site (CPU queue,
+    # some seconds: it builds the experiment twice, see workers/export/engine.py)
+    EXPORT_EXPERIMENT: str = 'workers.export.tasks.export_experiment'
+
     # Long-running runs (GPU queue) - tracked as Run records, see
     # common/run_events.py
     RUN_EXPERIMENT: str = 'workers.experiment.tasks.run_experiment'

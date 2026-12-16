@@ -34,5 +34,10 @@ class Settings(BaseSettings):
     # well under a second on an idle worker; this only bounds a busy one.
     validation_timeout_seconds: float = 15.0
 
+    # How long a request waits for a worker to export an experiment as Python.
+    # It builds the experiment twice in fresh interpreters (torch, mne and
+    # moabb imported each time): about 15 s on an idle worker.
+    export_timeout_seconds: float = 120.0
+
 
 settings: Settings = Settings()

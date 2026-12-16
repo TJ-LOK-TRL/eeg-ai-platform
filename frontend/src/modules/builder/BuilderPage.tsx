@@ -120,6 +120,7 @@ import {
   type PreprocessingBuilderTab,
 } from './tabs';
 import { useBuilderCatalogs } from './useBuilderCatalogs';
+import { useExperimentExport } from './useExperimentExport';
 import { useExperimentTraining } from './useExperimentTraining';
 import { useExperimentValidation } from './useExperimentValidation';
 import { useShapeTrace } from './useShapeTrace';
@@ -318,6 +319,7 @@ export function BuilderPage(): JSX.Element {
   useShapeTrace(activeTab, activeTabId, activeNodesKey, activeEdgesKey, patchTab);
 
   const experimentCheck = useExperimentValidation(activeTab, activeNodesKey, activeEdgesKey);
+  const experimentExport = useExperimentExport();
   const issuesByNode = useMemo(() => {
     const byNode = new Map<string, LocatedExperimentIssue[]>();
     for (const located of experimentCheck.issues) {
@@ -1365,6 +1367,8 @@ export function BuilderPage(): JSX.Element {
           setSelectedNodeId(START_NODE_ID);
         }}
         onTrainClick={() => training.handleTrainButtonClick(activeTab)}
+        exportState={experimentExport.exportState}
+        onExportClick={() => void experimentExport.handleExport(activeTab)}
         validation={experimentCheck.validation}
         onSelectIssue={(issue) => {
           const located = experimentCheck.issues.find((candidate) => candidate.issue === issue);

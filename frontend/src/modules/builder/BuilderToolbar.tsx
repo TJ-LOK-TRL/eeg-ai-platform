@@ -4,6 +4,7 @@ import { OpenModelMenu } from '../../shared/components/OpenModelMenu';
 import type { ConfigValidation } from '../runs/useConfigValidation';
 import { ValidationStatus } from '../runs/ValidationStatus';
 import type { BuilderTab } from './tabs';
+import type { ExportState } from './useExperimentExport';
 import type { TrainStatus } from './useExperimentTraining';
 
 interface BuilderToolbarProps {
@@ -23,6 +24,9 @@ interface BuilderToolbarProps {
   // Model Editor: opens the model's options (on its Start node).
   onShowModelOptions: () => void;
   onTrainClick: () => void;
+  // Export Python: the experiment as a zipped folder of plain Python.
+  exportState: ExportState | null;
+  onExportClick: () => void;
   // The engine's live check of an experiment tab's config.
   validation: ConfigValidation;
   onSelectIssue: (issue: ConfigIssue) => void;
@@ -45,11 +49,14 @@ export function BuilderToolbar({
   onToggleYaml,
   onShowModelOptions,
   onTrainClick,
+  exportState,
+  onExportClick,
   validation,
   onSelectIssue,
 }: BuilderToolbarProps): JSX.Element {
   // Errors block Train; the server would refuse the run anyway.
   const blockedByErrors = trainStatus !== 'running' && validation.status === 'invalid';
+  const exportHere: ExportState | null = exportState?.tabId === activeTab.id ? exportState : null;
   return (
     <div className="fragment-builder__toolbar">
       {activeTab.kind === 'fragment' && (
@@ -94,6 +101,11 @@ export function BuilderToolbar({
         {activeTab.kind === 'experiment' && trainStatus === 'cancelled' && <span className="fragment-builder__message--error">cancelled</span>}
         {activeTab.kind === 'experiment' && trainStatus === 'error' && <span className="fragment-builder__message--error">{trainError}</span>}
         {activeTab.kind === 'experiment' && trainStatus === 'done' && <span className="fragment-builder__message">done</span>}
+        {exportHere?.status === 'error' && (
+          <span className="fragment-builder__message--error" title={exportHere.details}>
+            Export failed: {exportHere.message}
+          </span>
+        )}
       </div>
 
       <div className="fragment-builder__toolbar-spacer" />
@@ -110,6 +122,20 @@ export function BuilderToolbar({
       <button type="button" onClick={onToggleYaml}>
         {showYaml ? 'Hide YAML' : 'Show YAML'}
       </button>
+      {activeTab.kind === 'experiment' && (
+        <button
+          type="button"
+          disabled={exportState?.status === 'exporting' || validation.status === 'invalid'}
+          title={
+            validation.status === 'invalid'
+              ? 'Fix the configuration errors first'
+              : 'Download this experiment as plain Python that runs without the site (main.py, the engine code it uses, and how to run it)'
+          }
+          onClick={onExportClick}
+        >
+          {exportHere?.status === 'exporting' ? 'Exporting...' : 'Export Python'}
+        </button>
+      )}
       {activeTab.kind === 'experiment' && <ValidationStatus validation={validation} onSelectIssue={onSelectIssue} />}
       {activeTab.kind === 'experiment' && (
         <button

@@ -6,18 +6,22 @@ import type { BlockNodeData } from '../fragment-builder/types';
 import type { ClassicalParts } from './classicalModel';
 import { isAllowedClassicalInput, isCatalogRefKind, isClassicalKind, type CatalogRefKind, type CatalogRefNodeData, type CatalogRefSpec } from './types';
 
-// A node "counts" as active in the compiled YAML only if it's reachable by
-// following edges from the Start node - same rule the Model Editor already
-// uses for its own arch chain, now applied to every node kind in Experiment
-// (dataset/epoching/evaluator/trainer/preprocessingRef included). This is what lets
-// you park a second, fully-configured candidate block next to the live one
-// without deleting/re-entering its params: leave it disconnected and it's
-// simply excluded, no error.
+// A node "counts" as active in the compiled YAML only if it's connected to
+// the Start node, through edges drawn either way: the canvas shows no arrow,
+// and which way an edge runs is only which of its two nodes the drag started
+// from (EEGNet's bottom handle to Preprocessing's top one gives EEGNet ->
+// Preprocessing). Where the direction does mean something - the order of an
+// architecture's blocks, the Encoder -> Steps -> Classifier path - the
+// compiler reads it from the edges themselves, not from here. This is what
+// lets you park a second, fully-configured candidate block next to the live
+// one without deleting/re-entering its params: leave it disconnected and
+// it's simply excluded, no error.
 export function reachableFromStart(nodes: Node[], edges: Edge[]): Set<string> {
   const nodeIds = new Set(nodes.map((node) => node.id));
   const outgoing = new Map<string, string[]>();
   edges.forEach((edge) => {
     outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), edge.target]);
+    outgoing.set(edge.target, [...(outgoing.get(edge.target) ?? []), edge.source]);
   });
   const seen = new Set<string>();
   const queue: string[] = [START_NODE_ID];

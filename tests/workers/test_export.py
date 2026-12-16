@@ -18,6 +18,7 @@ from src.experiments.experiment import model_input_specs
 from src.experiments.yaml.loader import ExperimentYamlLoader
 from src.registry.object_builder import ObjectBuilder
 from workers.export.bundle import _imports, requirements
+from workers.export.documents import requirements_txt
 from workers.export.engine import export_experiment, folder_name
 from workers.export.script import experiment_script
 from workers.export.source import Imports, SpecError, SpecSource
@@ -212,10 +213,13 @@ def test_imports_are_read_at_any_depth_and_relative_ones_resolved(tmp_path: Path
 
 
 def test_requirements_name_the_distribution_and_leave_out_the_standard_library() -> None:
-    lines, missing = requirements({'sklearn', 'numpy', 'json', 'no_such_package_here'}, {'torch', 'numpy'})
-    assert [line.split('==')[0] for line in lines] == ['numpy', 'scikit-learn', '# torch']
+    # pywt: its wheel (PyWavelets) has no top_level.txt, so the name comes from its installed files
+    lines, missing = requirements({'sklearn', 'numpy', 'pywt', 'json', 'no_such_package_here'}, {'torch', 'numpy'})
+    assert [line.split('==')[0] for line in lines] == ['numpy', 'PyWavelets', 'scikit-learn', '# torch']
     assert lines[-1].endswith('(optional: the code runs without it)')
     assert missing == ['no_such_package_here']
+    # a package not found is not left out: requirements.txt names it, to be installed by hand
+    assert requirements_txt(lines, missing).splitlines()[-1] == '# no_such_package_here'
 
 
 def test_the_exported_folder_runs_with_nothing_of_the_engine_but_its_lib(tmp_path: Path) -> None:

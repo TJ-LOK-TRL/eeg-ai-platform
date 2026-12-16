@@ -18,6 +18,7 @@ but lib/, so a folder that would not even build is never handed out.
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import os
 import subprocess
@@ -32,8 +33,8 @@ PROJECT: str = 'src'
 TRACE_SCRIPT: Path = Path(__file__).with_name('trace_imports.py')
 TRACE_TIMEOUT_SECONDS: float = 300.0
 
-# Import names whose distribution is named otherwise, for packages installed without the
-# metadata packages_distributions() reads (conda's, for one).
+# Import names whose distribution is named otherwise, for packages installed without any
+# metadata that names their files (conda's, for one).
 DISTRIBUTION_NAMES: Dict[str, str] = {
     'sklearn': 'scikit-learn',
     'yaml':    'PyYAML',
@@ -233,7 +234,7 @@ def requirements(required: Iterable[str], optional: Iterable[str] = ()) -> Tuple
 
 
 def _pinned(packages: Iterable[str]) -> Tuple[List[str], List[str]]:
-    distributions = metadata.packages_distributions()
+    distributions = _distributions_by_package()
     pinned: Dict[str, str] = {}
     missing: List[str] = []
     for package in sorted(set(packages) - set(sys.stdlib_module_names)):
@@ -246,6 +247,35 @@ def _pinned(packages: Iterable[str]) -> Tuple[List[str], List[str]]:
                 continue
             pinned[name.lower()] = f'{metadata.metadata(name)["Name"]}=={version.split("+")[0]}'
     return [pinned[key] for key in sorted(pinned)], missing
+
+
+def _distributions_by_package() -> Dict[str, List[str]]:
+    """
+    Import name -> the distributions that install it. metadata.packages_distributions() on
+    Python 3.10 reads only top_level.txt, which many wheels no longer have (PyWavelets, imported
+    as pywt, for one); without it the names are read from the files the distribution
+    installed, as Python 3.11 does.
+    """
+    found: Dict[str, List[str]] = {}
+    for dist in metadata.distributions():
+        name = dist.metadata['Name']
+        if not name:
+            continue
+        for package in (dist.read_text('top_level.txt') or '').split() or _installed_packages(dist):
+            names = found.setdefault(package, [])
+            if name not in names:
+                names.append(name)
+    return found
+
+
+def _installed_packages(dist: metadata.Distribution) -> Set[str]:
+    """The top-level import names among the files dist installed (its RECORD)."""
+    packages: Set[str] = set()
+    for file in dist.files or ():
+        top = file.parts[0] if len(file.parts) > 1 else inspect.getmodulename(str(file))
+        if top and '.' not in top and top != '__pycache__':    # not its .dist-info, nor a file outside
+            packages.add(top)
+    return packages
 
 
 # ── provenance ───────────────────────────────────────────────────────────────

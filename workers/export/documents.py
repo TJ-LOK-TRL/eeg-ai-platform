@@ -47,11 +47,15 @@ def python_version() -> str:
     return f'{sys.version_info.major}.{sys.version_info.minor}'
 
 
-def requirements_txt(lines: List[str]) -> str:
+def requirements_txt(lines: List[str], unknown: List[str]) -> str:
+    """unknown: imported packages whose distribution was not found, to be installed by hand."""
+    note = ['', '# Imported too, but the package that provides each was not found where this was exported:',
+            '# install it by hand.', *[f'# {package}' for package in unknown]] if unknown else []
     return '\n'.join([
         '# The packages main.py and lib/ import, at the versions this experiment was exported with',
         f'# (Python {python_version()}). Install with: pip install -r requirements.txt',
         *lines,
+        *note,
     ]) + '\n'
 
 
@@ -138,7 +142,7 @@ def readme(title: str, notes: DatasetNotes, provenance: Provenance, torch_versio
         'pip install -r requirements.txt',
         '```',
         '',
-        'On Linux, the torch pip installs comes with CUDA and uses an NVIDIA GPU when there is one.',
+        'On Linux, the torch that pip installs comes with CUDA and uses an NVIDIA GPU when there is one.',
         'On Windows or macOS, or for another CUDA version, first install torch'
         + (f' {torch_version}' if torch_version else '') + ' for your machine',
         '(https://pytorch.org/get-started/previous-versions/), then the requirements. Without a GPU',

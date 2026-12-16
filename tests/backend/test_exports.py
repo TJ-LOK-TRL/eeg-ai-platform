@@ -38,6 +38,7 @@ def test_the_folder_is_zipped_inside_one_directory() -> None:
     with zipfile.ZipFile(io.BytesIO(folder.content)) as archive:
         assert sorted(archive.namelist()) == ['my-experiment/lib/src/__init__.py', 'my-experiment/main.py']
         assert archive.read('my-experiment/main.py') == b'print(1)\n'
+        assert {info.external_attr >> 16 for info in archive.infolist()} == {0o644}   # readable by all, as files usually are
     assert tasks.calls == [(TaskName.EXPORT_EXPERIMENT, [{'dataset': {}}, 'My experiment'], 120.0)]
 
 

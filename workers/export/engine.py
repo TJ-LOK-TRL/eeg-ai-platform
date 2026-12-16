@@ -70,13 +70,13 @@ def export_experiment(config: Dict[str, Any], title: str) -> Dict[str, Any]:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
 
-        pinned, _ = requirements(imported.required, imported.optional)
+        pinned, unknown = requirements(imported.required, imported.optional)
         dataset_class = _dataset_class(found.dataset['class'] or '')
         notes = dataset_notes(dataset_class, f'{LIB_DIR}/{_relative_file(dataset_class, root)}',
                               found.dataset['moabb'], list(found.env))
         texts: Dict[str, str] = {
             'experiment.yaml': yaml.safe_dump(config, sort_keys=False, allow_unicode=True),
-            'requirements.txt': requirements_txt(pinned),
+            'requirements.txt': requirements_txt(pinned, unknown),
             'README.md': readme(title, notes, provenance(root, copied), _pinned_version(pinned, 'torch')),
             'LICENSE': license_text(),
         }

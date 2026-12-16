@@ -1,4 +1,5 @@
 import io
+import time
 import zipfile
 from dataclasses import dataclass
 from typing import Any, Dict, List
@@ -44,5 +45,8 @@ def _zip(folder: str, files: Dict[str, str]) -> bytes:
     buffer: io.BytesIO = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(files):
-            archive.writestr(f'{folder}/{path}', files[path])
+            entry = zipfile.ZipInfo(f'{folder}/{path}', date_time=time.localtime()[:6])
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.external_attr = 0o644 << 16    # rw-r--r--: writestr with a bare name gives rw-------
+            archive.writestr(entry, files[path])
     return buffer.getvalue()

@@ -18,8 +18,8 @@ from workers.export.bundle import Provenance
 ENGINE_REPOSITORY: str = 'https://github.com/TJ-LOK-TRL/eeg-ai-platform-engine'   # the public release
 ENGINE_DOI: str = '10.5281/zenodo.24593679'
 PLATFORM_DOI: str = '10.5281/zenodo.24593683'
-COPYRIGHT: str = ('2026 Tyrese Ferreira, João Pereira, Pedro Trindade, Salvador Estrada, Anabela Bernardino, '
-                  'Eugénia Bernardino, Rolando Miragaia, Paulo Loureiro, Sílvio Mendes')
+# As in the public releases' LICENSE: the authors are named in one place, here the README's 'Cite'.
+COPYRIGHT: str = '2026 The authors of the EEG-AI platform (see Cite in README.md)'
 # The software records' creators, as cited in the paper (APA).
 AUTHORS: str = ('Ferreira, T., Pereira, J., Trindade, P., Estrada, S., Bernardino, A., Bernardino, E., '
                 'Miragaia, R., Loureiro, P., & Mendes, S.')

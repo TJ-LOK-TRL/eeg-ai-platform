@@ -78,7 +78,7 @@ import {
 } from '../experiment/graph';
 import { TrainingProgressPopup } from '../experiment/TrainingProgressPopup';
 import { isSearchableKind } from '../experiment/classicalSearch';
-import { isCatalogRefKind, type CatalogRefNodeData, type ClassicalKind } from '../experiment/types';
+import { isCatalogRefKind, type CatalogRefNodeData } from '../experiment/types';
 import { HistoryPanel } from '../history/HistoryPanel';
 
 import {
@@ -96,14 +96,7 @@ import { preprocessingResultToYamlConfig, preprocessingYamlText } from '../prepr
 
 import { BuilderPalette } from './BuilderPalette';
 import { BuilderToolbar } from './BuilderToolbar';
-import {
-  CONTEXT_VARIABLE_NAMES,
-  findBlockCatalogParams,
-  isExperimentBucketActive,
-  wireClassicalPart,
-  type AnyDragPayload,
-  type ExperimentBucket,
-} from './builderHelpers';
+import { CONTEXT_VARIABLE_NAMES, findBlockCatalogParams, type AnyDragPayload } from './builderHelpers';
 import { CanvasControls } from './CanvasControls';
 import { FoldPanel } from './FoldPanel';
 import { NODE_TYPES } from './nodeTypes';
@@ -817,9 +810,6 @@ export function BuilderPage(): JSX.Element {
     (payload: AnyDragPayload, point: { x: number; y: number }) => {
       const tabId = activeTabId;
       let newNode: Node;
-      let autoConnectBucket: ExperimentBucket | null = null;
-      // A classical part plugs into the classical chain instead of into Start.
-      let classicalPart: ClassicalKind | null = null;
       if (activeTab.kind === 'fragment') {
         const p = payload as PaletteDragPayload;
         newNode =
@@ -837,44 +827,23 @@ export function BuilderPage(): JSX.Element {
         const p = payload as ExperimentDragPayload;
         if (p.kind === 'dataset') {
           newNode = makeCatalogRefNode('dataset', { className: p.name, displayName: p.name, params: {} }, point, handleDeleteNode);
-          autoConnectBucket = 'dataset';
         } else if (p.kind === 'epoching') {
           newNode = makeCatalogRefNode('epoching', { className: p.type, displayName: p.label, params: {} }, point, handleDeleteNode);
-          autoConnectBucket = 'epoching';
         } else if (p.kind === 'evaluator') {
           newNode = makeCatalogRefNode('evaluator', { className: p.type, displayName: p.label, params: {} }, point, handleDeleteNode);
-          autoConnectBucket = 'evaluator';
         } else if (p.kind === 'trainer') {
           newNode = makeCatalogRefNode('trainer', { className: 'TrainerConfig', displayName: 'Trainer', params: {} }, point, handleDeleteNode);
-          autoConnectBucket = 'trainer';
         } else if (p.kind === 'preprocessingRef') {
           newNode = makePreprocessingRefNode(p.savedModelId, p.name, point, handleDeleteNode);
-          autoConnectBucket = 'preprocessingRef';
         } else if (p.kind === 'modelRef') {
           newNode = makeGroupNode(p.savedModelId, p.name, point, handleDeleteNode);
-          autoConnectBucket = 'arch';
         } else {
           const hparams = p.kind === 'encoder' ? { hparams: p.hparams ?? null } : {};
           newNode = makeCatalogRefNode(p.kind, { className: p.type, displayName: p.label, params: {}, ...hparams }, point, handleDeleteNode);
-          classicalPart = p.kind;
         }
       }
-      setTabs((prev) =>
-        prev.map((t) => {
-          if (t.id !== tabId) return t;
-          // The first block of a given kind auto-connects to Start (zero
-          // friction for the common "one of each" case) - a second candidate
-          // of the same kind is dropped in disconnected/parked instead, so
-          // it doesn't silently collide with or replace the one already live.
-          const shouldAutoConnect = autoConnectBucket !== null && !isExperimentBucketActive(autoConnectBucket, t.nodes, t.edges);
-          const nextEdges = classicalPart
-            ? wireClassicalPart(classicalPart, newNode.id, [...t.nodes, newNode], t.edges)
-            : shouldAutoConnect
-              ? [...t.edges, { id: `start-${newNode.id}`, source: START_NODE_ID, target: newNode.id }]
-              : t.edges;
-          return { ...t, nodes: [...t.nodes, newNode], edges: nextEdges, dirty: true } as BuilderTab;
-        }),
-      );
+      // A dropped node starts unconnected, in every tab: the user draws its edges.
+      setTabs((prev) => prev.map((t) => (t.id === tabId ? ({ ...t, nodes: [...t.nodes, newNode], dirty: true } as BuilderTab) : t)));
     },
     [handleDeleteNode, activeTabId, activeTab.kind],
   );

@@ -1,7 +1,7 @@
 import * as YAML from 'yaml';
 
 import { ENGINE_YAML_OPTIONS } from './engineYaml';
-import { nameFromComment } from './specYaml';
+import { moveListNamesToFirstItem, nameFromComment } from './specYaml';
 
 const ANCHOR_UNSAFE = /[^A-Za-z0-9_-]+/g;
 
@@ -27,6 +27,7 @@ export function toCompactYamlText(rawYamlText: string): string {
   try {
     const doc = YAML.parseDocument(rawYamlText, ENGINE_YAML_OPTIONS);
     if (doc.errors.length > 0) return rawYamlText;
+    moveListNamesToFirstItem(doc);
     const firstByFingerprint = new Map<string, YAML.YAMLMap>();
     const anchors = new Set<string>();
     YAML.visit(doc, {

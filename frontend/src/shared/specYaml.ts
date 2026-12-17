@@ -81,6 +81,7 @@ export interface ParsedSpecYaml {
 export function parseSpecYaml(text: string): ParsedSpecYaml {
   const doc = YAML.parseDocument(text);
   if (doc.errors.length > 0) throw doc.errors[0];
+  moveListNamesToFirstItem(doc);
   const names = new Map<string, string>();
   collectNames(doc.contents, [], names);
   return { value: doc.toJS(), names };
@@ -91,6 +92,26 @@ export function parseSpecYaml(text: string): ParsedSpecYaml {
 export function nameFromComment(comment: string | null | undefined): string | null {
   const match = comment ? NAME_COMMENT.exec(comment.split('\n').pop() ?? '') : null;
   return match ? match[1] : null;
+}
+
+// The parser hangs a comment written above a list's first item on the list
+// itself, not on that item as it does for every later item:
+//
+//   blocks:
+//     # group: EEGNet      <- the list's comment
+//     - Chain: ...
+//
+// So a group written first in a list would lose its name. Move a name
+// comment found on a list down to its first item, where specYamlText wrote it.
+export function moveListNamesToFirstItem(doc: YAML.Document): void {
+  YAML.visit(doc, {
+    Seq(_key, node) {
+      const [first] = node.items;
+      if (nameFromComment(node.commentBefore) === null || !YAML.isNode(first) || first.commentBefore) return;
+      first.commentBefore = node.commentBefore;
+      node.commentBefore = undefined;
+    },
+  });
 }
 
 function collectNames(node: unknown, path: SpecPath, names: Map<string, string>): void {

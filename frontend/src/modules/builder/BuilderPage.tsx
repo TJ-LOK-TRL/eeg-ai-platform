@@ -275,31 +275,40 @@ export function BuilderPage(): JSX.Element {
   } = catalogs;
   const training = useExperimentTraining();
 
-  // Group nodes are a live reference for compilation, but their on-canvas
-  // label is just a snapshot from when the node was created/loaded. Keep it
-  // in sync: whenever the fragment models list refreshes, relabel every
-  // Group node - across every open fragment tab - that points at a model
-  // whose name moved. (Preprocessing/experiment reference nodes never had
-  // this in the original 3 pages either - not a new gap introduced here.)
+  // Reference nodes (a Group inside a model or a pipeline, a model or a
+  // pipeline inside an experiment) are a live reference by id for
+  // compilation, but their on-canvas label is a snapshot of the saved
+  // model's name from when the node was created/loaded. Keep it in sync:
+  // whenever a saved-models list refreshes (a save or a rename does that),
+  // relabel every reference node, in every open tab, whose model's name moved.
   useEffect(() => {
-    if (fragmentModels.length === 0) return;
-    const nameById = new Map(fragmentModels.map((model) => [model.id, model.name]));
+    if (fragmentModels.length === 0 && preprocessingModels.length === 0) return;
+    const fragmentNames = new Map(fragmentModels.map((model) => [model.id, model.name]));
+    const preprocessingNames = new Map(preprocessingModels.map((model) => [model.id, model.name]));
+    // A Group points at a saved model of its own tab's kind (a model's
+    // sub-network, a pipeline's group of steps); in an experiment it is the
+    // network. A pipeline reference only lives in an experiment.
+    const namesFor = (kind: BuilderTabKind, nodeType: string | undefined): Map<number, string> | null => {
+      if (nodeType === PREPROCESSING_REF_NODE_TYPE) return preprocessingNames;
+      if (nodeType !== GROUP_NODE_TYPE) return null;
+      return kind === 'preprocessing' ? preprocessingNames : fragmentNames;
+    };
     setTabs((prev) =>
       prev.map((tab) => {
-        if (tab.kind !== 'fragment') return tab;
         let changed = false;
         const nodes = tab.nodes.map((node) => {
-          if (node.type !== GROUP_NODE_TYPE) return node;
-          const savedModelId = Number(node.data.block.params.savedModelId);
-          const freshName = nameById.get(savedModelId);
-          if (!freshName || freshName === node.data.block.type) return node;
+          const names = namesFor(tab.kind, node.type);
+          if (!names) return node;
+          const data = node.data as BlockNodeData;
+          const freshName = names.get(Number(data.block.params.savedModelId));
+          if (!freshName || freshName === data.block.type) return node;
           changed = true;
-          return { ...node, data: { ...node.data, block: { ...node.data.block, type: freshName } } };
+          return { ...node, data: { ...data, block: { ...data.block, type: freshName } } };
         });
-        return changed ? { ...tab, nodes } : tab;
+        return changed ? ({ ...tab, nodes } as BuilderTab) : tab;
       }),
     );
-  }, [fragmentModels]);
+  }, [fragmentModels, preprocessingModels]);
 
   function patchTab(id: string, patch: Partial<BuilderTab>): void {
     setTabs((prev) => prev.map((tab) => (tab.id === id ? ({ ...tab, ...patch } as BuilderTab) : tab)));

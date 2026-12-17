@@ -160,3 +160,15 @@ export function shortClassName(name: string): string {
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+
+// Two specs are the same when they are equal as JSON, whatever the order of
+// each mapping's keys.
+export function sameSpec(a: unknown, b: unknown): boolean {
+  return JSON.stringify(canonicalSpec(a)) === JSON.stringify(canonicalSpec(b));
+}
+
+function canonicalSpec(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalSpec);
+  if (isRecord(value)) return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalSpec(value[key])]));
+  return value;
+}

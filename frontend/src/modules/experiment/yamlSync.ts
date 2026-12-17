@@ -3,13 +3,14 @@ import type { Edge, Node } from 'reactflow';
 import { compileGraphAsync, compiledToGraph, deserializeEdges, START_NODE_ID } from '../fragment-builder/graph';
 import { fragmentModelSpec, parseFragmentModel } from '../fragment-builder/yamlSync';
 import type { BlockNodeData, CompiledBlock } from '../fragment-builder/types';
-import { getReferencedPreprocessingModel } from '../../shared/api/preprocessing';
+import { getReferencedPreprocessingModel, type PreprocessingModelSummary } from '../../shared/api/preprocessing';
 import type { ModelSummary } from '../../shared/api/fragment';
 import {
   classSpec,
   parseSpecYaml,
   placeAnnotations,
   requireClassSpec,
+  sameSpec,
   shortClassName,
   specYamlText,
   type Params,
@@ -17,9 +18,27 @@ import {
   type SpecPath,
   type SpecSource,
 } from '../../shared/specYaml';
-import { compilePreprocessingGraph, deserializePreprocessingNodes, preprocessingSection, type PipelineStages } from '../preprocessing/graph';
+import {
+  compilePreprocessingGraph,
+  deserializePreprocessingNodes,
+  preprocessingSection,
+  type PipelineStages,
+  type PreprocessingCompileResult,
+  type PreprocessingStep,
+} from '../preprocessing/graph';
+import { parseStepList } from '../preprocessing/yamlSync';
 import { classicalModelSpec, ENCODER_CLASSIFIER_WRAPPER, parseClassicalModel, type ParsedRef } from './classicalModel';
-import { classicalChain, ensureStartNode, isArchNode, makeCatalogRefNode, PREPROCESSING_REF_NODE_TYPE, reachableFromStart } from './graph';
+import {
+  chainFromStart,
+  classicalChain,
+  isArchNode,
+  makeCatalogRefNode,
+  makePreprocessingRefNode,
+  PREPROCESSING_REF_NODE_TYPE,
+  reachableFromStart,
+  singleNodePart,
+  type ChainPart,
+} from './graph';
 import { isClassicalKind, type CatalogRefNodeData, type CatalogRefSpec, type ClassicalKind } from './types';
 
 // The combined Experiment YAML is split by top-level key, one per domain,
@@ -39,7 +58,7 @@ import { isClassicalKind, type CatalogRefNodeData, type CatalogRefSpec, type Cla
 interface RawExperimentYaml {
   seed?: unknown;
   dataset?: unknown;
-  preprocessing?: { trials?: { epoching?: unknown } };
+  preprocessing?: { trials?: { on_recordings?: unknown; epoching?: unknown; on_trials?: unknown }; split?: unknown };
   evaluation?: unknown;
   model?: unknown;
 }
@@ -118,12 +137,9 @@ export async function compileExperimentGraph(nodes: Node[], edges: Edge[]): Prom
     const savedModelId = Number((node.data as BlockNodeData).block.params.savedModelId);
     if (Number.isFinite(savedModelId)) {
       try {
-        const detail = await getReferencedPreprocessingModel(savedModelId);
-        const refNodes = deserializePreprocessingNodes(detail.nodes, () => undefined);
-        const refEdges = deserializeEdges(detail.edges);
-        const compiled = await compilePreprocessingGraph(refNodes, refEdges);
-        if (compiled.error) return result(`In preprocessing pipeline "${detail.name}": ${compiled.error}`);
-        if (!compiled.isComplete) return result(`"${detail.name}" is a group of steps, not a pipeline: link a pipeline with Recordings, Trials and Split.`);
+        const { name, compiled } = await compileSavedPipeline(savedModelId);
+        if (compiled.error) return result(`In preprocessing pipeline "${name}": ${compiled.error}`);
+        if (!compiled.isComplete) return result(`"${name}" is a group of steps, not a pipeline: link a pipeline with Recordings, Trials and Split.`);
         stages = compiled;
         sources.push({ path: ['preprocessing'], nodeId: node.id });
       } catch (err) {
@@ -191,6 +207,13 @@ function refSection(section: string, nodes: Node<CatalogRefNodeData>[], sources:
   return one ? entries[0] : entries;
 }
 
+// A saved preprocessing pipeline (or group of steps), compiled to its steps.
+async function compileSavedPipeline(savedModelId: number): Promise<{ name: string; compiled: PreprocessingCompileResult }> {
+  const detail = await getReferencedPreprocessingModel(savedModelId);
+  const nodes = deserializePreprocessingNodes(detail.nodes, () => undefined);
+  return { name: detail.name, compiled: await compilePreprocessingGraph(nodes, deserializeEdges(detail.edges)) };
+}
+
 // NNWrapper: the arch blocks as its FragmentModel; the Trainer node's
 // procedure around its TrainerConfig as its training, and its test-time
 // adaptations (without a Trainer node, the engine's defaults).
@@ -227,14 +250,13 @@ export function experimentYamlText(config: Record<string, unknown>, names: SpecN
 }
 
 // ── YAML -> graph ────────────────────────────────────────────────────────────
-// Of the preprocessing section, only the epoching step comes back (as the
-// Epoching node): the rest is the linked pipeline's, which this YAML can't
-// point back to (it holds no saved-model id). Editing the pipeline itself
-// happens on its own canvas.
+// The preprocessing section comes back as two nodes: its epoching step as the
+// Epoching node, and the rest as the linked pipeline (see parsePipelineSteps).
 
 export async function yamlTextToExperimentGraph(
   text: string,
   savedModels: ModelSummary[],
+  savedPipelines: PreprocessingModelSummary[],
   onDelete: (id: string) => void,
 ): Promise<{ nodes: Node[]; edges: Edge[] }> {
   const { value, names } = parseSpecYaml(text);
@@ -242,8 +264,9 @@ export async function yamlTextToExperimentGraph(
 
   const datasetNodes = parseRefSection('dataset', parsed?.dataset, onDelete);
   const epochingNodes = parseRefSection('epoching', parsed?.preprocessing?.trials?.epoching, onDelete);
+  const pipelineNodes = await parsePipelineSteps(parsed?.preprocessing, savedPipelines, onDelete);
   const evaluatorNodes = parseRefSection('evaluator', parsed?.evaluation, onDelete);
-  const model: { nodes: Node[]; edges: Edge[] } = { nodes: [], edges: [] };
+  let model: ChainPart | null = null;
   const trainerNodes: Node[] = [];
 
   if (parsed?.model !== undefined && parsed.model !== null) {
@@ -257,9 +280,7 @@ export async function yamlTextToExperimentGraph(
       if (Object.keys(options).length > 0) {
         throw new Error(`An experiment's network has no options of its own (${Object.keys(options).join(', ')}): set them in the saved model's Model options.`);
       }
-      const graph = compiledToGraph(compiled, onDelete);
-      model.nodes.push(...graph.nodes.filter((node) => node.id !== START_NODE_ID));
-      model.edges.push(...graph.edges.filter((edge) => edge.source !== START_NODE_ID));
+      model = networkPart(compiledToGraph(compiled, onDelete));
       if (testTime !== undefined && testTime !== null && !Array.isArray(testTime)) {
         throw new Error(`${NN_WRAPPER}'s test_time must be a list of {Adaptation: {params}}.`);
       }
@@ -272,27 +293,81 @@ export async function yamlTextToExperimentGraph(
       const parts = parseClassicalModel(args);
       const chain: [ClassicalKind, ParsedRef][] = [['encoder', parts.encoder], ...parts.steps.map((step): [ClassicalKind, ParsedRef] => ['step', step]), ['classifier', parts.classifier]];
       const nodes = chain.map(([kind, ref], index) => makeCatalogRefNode(kind, ref, { x: index * 220, y: 0 }, onDelete));
-      model.nodes.push(...nodes);
-      model.edges.push(...nodes.slice(1).map((node, index) => ({ id: `${nodes[index].id}-${node.id}`, source: nodes[index].id, target: node.id })));
+      model = {
+        nodes,
+        edges: nodes.slice(1).map((node, index) => ({ id: `${nodes[index].id}-${node.id}`, source: nodes[index].id, target: node.id })),
+        entries: [nodes[0].id],
+        exits: [nodes[nodes.length - 1].id],
+      };
     } else {
       throw new Error(`The canvas draws an ${NN_WRAPPER} of blocks or an ${ENCODER_CLASSIFIER_WRAPPER}, got ${className}.`);
     }
   }
 
-  const sidebar = [...datasetNodes, ...epochingNodes, ...evaluatorNodes, ...trainerNodes];
-  sidebar.forEach((node, index) => {
-    node.position = { x: -260, y: index * 90 };
-  });
-
-  // Everything just parsed out of YAML text is, by definition, meant to be
-  // active - ensureStartNode wires a fresh Start to all of it, the same
-  // "reproduce full activity" rule used for migrating old saved experiments.
-  const graph = ensureStartNode([...sidebar, ...model.nodes], model.edges);
+  // One row from Start, in the order the experiment runs.
+  const graph = chainFromStart([
+    ...[...datasetNodes, ...epochingNodes, ...pipelineNodes].map(singleNodePart),
+    ...(model ? [model] : []),
+    ...[...trainerNodes, ...evaluatorNodes].map(singleNodePart),
+  ]);
   if (parsed?.seed !== undefined && parsed.seed !== null) {
     const start = graph.nodes.find((node) => node.id === START_NODE_ID) as Node<BlockNodeData>;
     start.data.block.params = { ...start.data.block.params, [SEED_KEY]: parsed.seed };
   }
   return graph;
+}
+
+// The network's blocks as one part of the chain: the Model Editor's own
+// layout without its Start, entered where its Start led, left from the
+// blocks nothing follows.
+function networkPart(graph: { nodes: Node[]; edges: Edge[] }): ChainPart {
+  const nodes = graph.nodes.filter((node) => node.id !== START_NODE_ID);
+  const edges = graph.edges.filter((edge) => edge.source !== START_NODE_ID);
+  const entries = graph.edges.filter((edge) => edge.source === START_NODE_ID).map((edge) => edge.target);
+  const followed = new Set(edges.map((edge) => edge.source));
+  return { nodes, edges, entries, exits: nodes.filter((node) => !followed.has(node.id)).map((node) => node.id) };
+}
+
+// The preprocessing section holds the linked pipeline's steps, not which
+// saved pipeline they came from: the pipeline comes back as the saved one
+// with the same steps in every stage. An experiment always runs a saved
+// pipeline (edited in its own tab), so steps that no saved pipeline has are
+// an error rather than dropped.
+const STAGE_KEYS: Record<keyof PipelineStages, string> = { recordings: 'on_recordings', trials: 'on_trials', split: 'split' };
+
+async function parsePipelineSteps(
+  section: RawExperimentYaml['preprocessing'],
+  savedPipelines: PreprocessingModelSummary[],
+  onDelete: (id: string) => void,
+): Promise<Node[]> {
+  const wanted: Record<keyof PipelineStages, PreprocessingStep[]> = {
+    recordings: parseStepList(section?.trials?.on_recordings),
+    trials: parseStepList(section?.trials?.on_trials),
+    split: parseStepList(section?.split),
+  };
+  const stages = (Object.keys(STAGE_KEYS) as (keyof PipelineStages)[]).filter((stage) => wanted[stage].length > 0);
+  if (stages.length === 0) return [];
+
+  const pipelines = savedPipelines.filter((pipeline) => pipeline.is_complete);
+  const compiled = await Promise.all(
+    pipelines.map(async (pipeline) => {
+      try {
+        return (await compileSavedPipeline(pipeline.id)).compiled;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const same = (steps: PipelineStages): boolean =>
+    sameSpec({ recordings: steps.recordings ?? [], trials: steps.trials ?? [], split: steps.split ?? [] }, wanted);
+  const index = compiled.findIndex((steps) => steps !== null && steps.error === null && same(steps));
+  if (index >= 0) return [makePreprocessingRefNode(pipelines[index].id, pipelines[index].name, { x: 0, y: 0 }, onDelete)];
+
+  const listed = stages.map((stage) => `${STAGE_KEYS[stage]}: ${wanted[stage].map((step) => step.className).join(', ')}`).join('; ');
+  throw new Error(
+    `No saved preprocessing pipeline has these steps (${listed}). An experiment runs a saved pipeline, whose steps are edited in its own tab: ` +
+      'make one in a New Preprocessing tab (paste this preprocessing section there, without its epoching), save it, then paste here again.',
+  );
 }
 
 // The Trainer node of an NNWrapper's training ({Procedure: {config: {TrainerConfig: ...}, ...}}).

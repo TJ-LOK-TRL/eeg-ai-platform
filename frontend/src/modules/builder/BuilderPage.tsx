@@ -314,6 +314,7 @@ export function BuilderPage(): JSX.Element {
     activeNodesKey,
     activeEdgesKey,
     fragmentModels,
+    preprocessingModels,
     handleDeleteNode,
     patchTab,
   });
@@ -1051,7 +1052,7 @@ export function BuilderPage(): JSX.Element {
   // What a run ran, from History, as a new unsaved tab (see runVersion.ts).
   async function handleOpenRunVersion(run: RunConfig): Promise<void> {
     try {
-      const newTab = await experimentTabFromRun(run, fragmentModels, handleDeleteNode);
+      const newTab = await experimentTabFromRun(run, fragmentModels, preprocessingModels, handleDeleteNode);
       setTabs((prev) => [...prev, newTab]);
       setActiveTabId(newTab.id);
       setSelectedNodeId(null);

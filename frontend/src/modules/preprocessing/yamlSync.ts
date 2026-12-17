@@ -71,11 +71,10 @@ export function yamlTextToPreprocessingGraph(
   if (trials && 'epoching' in trials) {
     throw new Error("A pipeline has no epoching step: each experiment cuts its trials with its own (its Epoching node).");
   }
-  const steps = (list: unknown): PreprocessingStep[] => (Array.isArray(list) ? list.map(parseStepEntry) : []);
   const chains = [
-    chainFrom(makeAnchorNode(RECORDINGS_NODE_ID), steps(trials?.on_recordings), onDelete),
-    chainFrom(makeAnchorNode(TRIALS_NODE_ID), steps(trials?.on_trials), onDelete),
-    chainFrom(makeAnchorNode(SPLIT_NODE_ID), steps(parsed?.preprocessing?.split), onDelete),
+    chainFrom(makeAnchorNode(RECORDINGS_NODE_ID), parseStepList(trials?.on_recordings), onDelete),
+    chainFrom(makeAnchorNode(TRIALS_NODE_ID), parseStepList(trials?.on_trials), onDelete),
+    chainFrom(makeAnchorNode(SPLIT_NODE_ID), parseStepList(parsed?.preprocessing?.split), onDelete),
   ];
   return { nodes: chains.flatMap((chain) => chain.nodes), edges: chains.flatMap((chain) => chain.edges) };
 }
@@ -99,6 +98,11 @@ function chainFrom(
   });
 
   return { nodes, edges };
+}
+
+// A stage's list of steps ([{ClassName: {params}}, ...]); an absent stage is empty.
+export function parseStepList(list: unknown): PreprocessingStep[] {
+  return Array.isArray(list) ? list.map(parseStepEntry) : [];
 }
 
 function parseStepEntry(item: unknown): PreprocessingStep {

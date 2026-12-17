@@ -1,6 +1,6 @@
 import type { Edge, Node } from 'reactflow';
 
-import { GROUP_NODE_TYPE, makeGroupNode, makeStartNode, START_NODE_ID } from '../fragment-builder/graph';
+import { GROUP_NODE_TYPE, makeGroupNode, makeStartNode, SLOT_WIDTH, START_NODE_ID } from '../fragment-builder/graph';
 import { makeId } from '../fragment-builder/ids';
 import type { BlockNodeData } from '../fragment-builder/types';
 import type { ClassicalParts } from './classicalModel';
@@ -90,8 +90,8 @@ export function classicalChain(nodes: Node[], edges: Edge[], reachable: Set<stri
 // active, and every model node (arch block or classical part) with no
 // incoming model edge acting as an implicit root - inserting a Start wired
 // to exactly that same set reproduces the old "everything present compiles"
-// behavior exactly, so nothing silently breaks on first load. The same rule
-// wires a graph parsed from YAML text.
+// behavior exactly, so nothing silently breaks on first load. A graph read
+// from YAML text is drawn as a chain instead (see chainFromStart).
 export function ensureStartNode(nodes: Node[], edges: Edge[]): { nodes: Node[]; edges: Edge[] } {
   if (nodes.some((node) => node.id === START_NODE_ID)) return { nodes, edges };
 
@@ -103,6 +103,45 @@ export function ensureStartNode(nodes: Node[], edges: Edge[]): { nodes: Node[]; 
   start.position = { x: -420, y: 0 };
   const newEdges = [...edges, ...startTargets.map((node) => ({ id: `start-${node.id}`, source: START_NODE_ID, target: node.id }))];
   return { nodes: [start, ...nodes], edges: newEdges };
+}
+
+// One part of an experiment in a chain: its nodes and their own edges, and
+// where the chain comes in and goes out (a model comes in at its first
+// blocks and goes out from its last; a single node is both).
+export interface ChainPart {
+  nodes: Node[];
+  edges: Edge[];
+  entries: string[];
+  exits: string[];
+}
+
+export function singleNodePart(node: Node): ChainPart {
+  return { nodes: [node], edges: [], entries: [node.id], exits: [node.id] };
+}
+
+// A graph read from YAML text, drawn as one row from a new Start, the parts
+// in the caller's order (the order the experiment runs: dataset, epoching,
+// pipeline, model, trainer, evaluation), each wired to the next. All of it
+// is then reachable from Start, so active, as everything written in the
+// text is meant to be.
+export function chainFromStart(parts: ChainPart[]): { nodes: Node[]; edges: Edge[] } {
+  const nodes: Node[] = [makeStartNode()];
+  const edges: Edge[] = [];
+  let exits = [START_NODE_ID];
+  let x = SLOT_WIDTH;
+  for (const part of parts) {
+    if (part.nodes.length === 0) continue;
+    const xs = part.nodes.map((node) => node.position.x);
+    const left = Math.min(...xs);
+    nodes.push(...part.nodes.map((node) => ({ ...node, position: { x: node.position.x - left + x, y: node.position.y } })));
+    edges.push(...part.edges);
+    for (const source of exits) {
+      for (const target of part.entries) edges.push({ id: `e-${source}-${target}`, source, target });
+    }
+    exits = part.exits;
+    x += Math.max(...xs) - left + SLOT_WIDTH;
+  }
+  return { nodes, edges };
 }
 
 // A reference to a complete preprocessing pipeline (built and saved in its
@@ -182,34 +221,47 @@ function layoutKey(node: Node): string {
   return `${node.type}:${(node.data as BlockNodeData).block.type}`;
 }
 
-// Applying the YAML panel rebuilds the experiment graph from the text. This
-// puts back what the text can't carry: a node that is still there stays
-// where the user placed it (matched in order by kind and class), and the
-// parts the YAML doesn't describe are kept as they were - the linked
-// preprocessing pipeline (the YAML only holds its steps) and every parked,
-// unconnected candidate.
+// Whether the parsed graph is the live one again: every node matched to one
+// of the live nodes, and the same edges between them.
+function sameWiring(live: Node[], previousEdges: Edge[], parsed: { nodes: Node[]; edges: Edge[] }, matches: (Node | undefined)[]): boolean {
+  if (matches.some((match) => match === undefined) || parsed.nodes.length !== live.length) return false;
+  const liveIds = new Set(live.map((node) => node.id));
+  const before = new Set(
+    previousEdges.filter((edge) => liveIds.has(edge.source) && liveIds.has(edge.target)).map((edge) => `${edge.source}>${edge.target}`),
+  );
+  const matchedId = new Map(parsed.nodes.map((node, index) => [node.id, (matches[index] as Node).id]));
+  const after = new Set(parsed.edges.map((edge) => `${matchedId.get(edge.source)}>${matchedId.get(edge.target)}`));
+  return before.size === after.size && [...after].every((edge) => before.has(edge));
+}
+
+// Applying the YAML panel rebuilds the experiment graph from the text, which
+// now carries all of the live graph (the pipeline too: see
+// parsePipelineSteps in yamlSync.ts). Where the nodes go: when the text
+// describes the same nodes wired the same way (only values changed), each
+// stays where the user placed it (matched in order by kind and class);
+// otherwise the text's own drawing is used, a row from where the user's
+// Start is. Parked, unconnected candidates are not in the text and
+// are kept as they were.
 export function mergeParsedExperimentGraph(previous: { nodes: Node[]; edges: Edge[] }, parsed: { nodes: Node[]; edges: Edge[] }): { nodes: Node[]; edges: Edge[] } {
   const reachable = reachableFromStart(previous.nodes, previous.edges);
   const live = previous.nodes.filter((node) => node.id === START_NODE_ID || reachable.has(node.id));
   const queues = new Map<string, Node[]>();
   for (const node of live) queues.set(layoutKey(node), [...(queues.get(layoutKey(node)) ?? []), node]);
-  const placed = parsed.nodes.map((node) => {
-    const match = queues.get(layoutKey(node))?.shift();
-    return match ? { ...node, position: match.position } : node;
-  });
+  const matches = parsed.nodes.map((node) => queues.get(layoutKey(node))?.shift());
 
-  const isParked = (node: Node): boolean => node.id !== START_NODE_ID && !reachable.has(node.id);
-  const isLivePipeline = (node: Node): boolean => node.type === PREPROCESSING_REF_NODE_TYPE && reachable.has(node.id);
-  const kept = previous.nodes.filter((node) => isParked(node) || isLivePipeline(node));
-  const keptIds = new Set(kept.map((node) => node.id));
-  const keptEdges = previous.edges.filter(
-    (edge) => keptIds.has(edge.target) && (keptIds.has(edge.source) || edge.source === START_NODE_ID),
-  );
-  // A kept pipeline that hung off a node the parse replaced stays active.
-  const fed = new Set(keptEdges.map((edge) => edge.target));
-  const reattached = kept
-    .filter((node) => reachable.has(node.id) && !fed.has(node.id))
-    .map((node) => ({ id: `start-${node.id}`, source: START_NODE_ID, target: node.id }));
+  let placed: Node[];
+  if (sameWiring(live, previous.edges, parsed, matches)) {
+    placed = parsed.nodes.map((node, index) => ({ ...node, position: (matches[index] as Node).position }));
+  } else {
+    const previousStart = live.find((node) => node.id === START_NODE_ID);
+    const parsedStart = parsed.nodes.find((node) => node.id === START_NODE_ID);
+    const dx = previousStart && parsedStart ? previousStart.position.x - parsedStart.position.x : 0;
+    const dy = previousStart && parsedStart ? previousStart.position.y - parsedStart.position.y : 0;
+    placed = parsed.nodes.map((node) => ({ ...node, position: { x: node.position.x + dx, y: node.position.y + dy } }));
+  }
 
-  return { nodes: [...placed, ...kept], edges: [...parsed.edges, ...keptEdges, ...reattached] };
+  const parked = previous.nodes.filter((node) => node.id !== START_NODE_ID && !reachable.has(node.id));
+  const parkedIds = new Set(parked.map((node) => node.id));
+  const parkedEdges = previous.edges.filter((edge) => parkedIds.has(edge.source) && parkedIds.has(edge.target));
+  return { nodes: [...placed, ...parked], edges: [...parsed.edges, ...parkedEdges] };
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { ModelSummary } from '../../shared/api/fragment';
+import type { PreprocessingModelSummary } from '../../shared/api/preprocessing';
 import { mergeParsedExperimentGraph } from '../experiment/graph';
 import { compileExperimentGraph, experimentYamlText, yamlTextToExperimentGraph } from '../experiment/yamlSync';
 import { collectFoldGroups, compileGraphAsync, compiledToGraph, modelOptionsOf } from '../fragment-builder/graph';
@@ -26,6 +27,7 @@ interface UseYamlSyncArgs {
   activeNodesKey: string;
   activeEdgesKey: string;
   fragmentModels: ModelSummary[];
+  preprocessingModels: PreprocessingModelSummary[];
   handleDeleteNode: (id: string) => void;
   patchTab: (id: string, patch: Partial<BuilderTab>) => void;
 }
@@ -41,10 +43,12 @@ export function useYamlSync({
   activeNodesKey,
   activeEdgesKey,
   fragmentModels,
+  preprocessingModels,
   handleDeleteNode,
   patchTab,
 }: UseYamlSyncArgs): YamlSync {
-  const [yamlError, setYamlError] = useState<string>('');
+  // By tab: an error is about the text typed in that tab, not the others'.
+  const [yamlErrors, setYamlErrors] = useState<Record<string, string>>({});
   const yamlFocusedRef = useRef<boolean>(false);
   const yamlParseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const yamlCompileRequestIdRef = useRef<Map<string, number>>(new Map());
@@ -107,13 +111,13 @@ export function useYamlSync({
         const graph = yamlTextToPreprocessingGraph(text, handleDeleteNode);
         patchTab(tabId, { nodes: graph.nodes, edges: graph.edges, dirty: true });
       } else {
-        const parsed = await yamlTextToExperimentGraph(text, fragmentModels, handleDeleteNode);
+        const parsed = await yamlTextToExperimentGraph(text, fragmentModels, preprocessingModels, handleDeleteNode);
         const graph = mergeParsedExperimentGraph(tab, parsed);
         patchTab(tabId, { nodes: graph.nodes, edges: graph.edges, dirty: true });
       }
-      setYamlError('');
+      setYamlErrors((prev) => ({ ...prev, [tabId]: '' }));
     } catch (err) {
-      setYamlError(err instanceof Error ? err.message : 'Invalid YAML');
+      setYamlErrors((prev) => ({ ...prev, [tabId]: err instanceof Error ? err.message : 'Invalid YAML' }));
     }
   }
 
@@ -137,5 +141,5 @@ export function useYamlSync({
     }
   }
 
-  return { yamlError, handleYamlChange, handleYamlFocus, handleYamlBlur };
+  return { yamlError: yamlErrors[activeTabId] ?? '', handleYamlChange, handleYamlFocus, handleYamlBlur };
 }
